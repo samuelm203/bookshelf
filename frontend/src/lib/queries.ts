@@ -31,6 +31,10 @@ export function useBookTexts(kind: BookTextKind, bookId: number) {
   })
 }
 
+/** The Book as a form starts from it: loaded anew for each form, and left alone while the form is open. */
+export const editedBookQuery = (id: string) =>
+  queryOptions({ ...bookQuery(id), queryKey: ['edited-book', id], staleTime: Infinity, gcTime: 0 })
+
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404
 
 export const useIsOwner = () => useQuery(sessionQuery).data?.owner ?? false

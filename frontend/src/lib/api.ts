@@ -72,7 +72,12 @@ export async function saveBook(id: number | null, details: BookDetails, allowDup
 }
 
 export async function removeBook(id: number): Promise<void> {
-  await request(`/books/${id}`, { method: 'DELETE' })
+  try {
+    await request(`/books/${id}`, { method: 'DELETE' })
+  } catch (error) {
+    // It was already removed elsewhere, which is what we want.
+    if (!(error instanceof ApiError && error.status === 404)) throw error
+  }
 }
 
 /** The Notes or Quotes of a Book, newest first. Only the Owner may ask for them. */

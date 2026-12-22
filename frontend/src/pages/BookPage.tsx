@@ -27,7 +27,12 @@ export function BookPage() {
 
   return (
     <Page>
-      {book.data ? <BookView book={book.data} /> : book.isError && <BookNotice error={book.error} retry={() => book.refetch()} />}
+      {/* A book removed elsewhere may still be cached. */}
+      {book.data && !isNotFound(book.error) ? (
+        <BookView book={book.data} />
+      ) : (
+        book.isError && <BookNotice error={book.error} retry={() => book.refetch()} />
+      )}
     </Page>
   )
 }

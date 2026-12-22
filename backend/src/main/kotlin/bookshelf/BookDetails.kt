@@ -55,13 +55,14 @@ data class BookDetails(
     }
 }
 
-private val isbnSeparators = Regex("[\\s\\p{Pd}]")
+private val isbnLabel = Regex("^[\\s\\p{Z}]*ISBN(-1[03](?=[:\\s\\p{Z}]))?:?", RegexOption.IGNORE_CASE)
+private val isbnSeparators = Regex("[\\s\\p{Z}\\p{Pd}]")
 private val isbn10 = Regex("[0-9]{9}[0-9X]")
 private val isbn13 = Regex("97[89][0-9]{10}")
 
 /** The 13-digit form of an ISBN-10 or ISBN-13, or null if its check digit or shape is wrong. */
 fun toIsbn13(text: String): String? {
-    val isbn = text.replace(isbnSeparators, "").uppercase()
+    val isbn = text.replace(isbnLabel, "").replace(isbnSeparators, "").uppercase()
     return when {
         isbn13.matches(isbn) -> isbn.takeIf { it.last() == checkDigit(it.dropLast(1)) }
         isbn10.matches(isbn) -> {

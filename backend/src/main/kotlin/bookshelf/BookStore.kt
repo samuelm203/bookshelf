@@ -1,5 +1,7 @@
 package bookshelf
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
@@ -31,13 +33,20 @@ private object AuthorRows : Table("book_author") {
     override val primaryKey = PrimaryKey(bookId, position)
 }
 
+/** What came of saving a Book. */
+sealed interface SaveResult {
+    data class Saved(val book: Book) : SaveResult
+    /** Nothing was saved, because these Books are probably the same one. */
+    data class Duplicates(val books: List<Book>) : SaveResult
+    data object NotFound : SaveResult
+}
+
 class BookStore(private val database: Database) {
+    /** Keeps others from adding the same Book between the check for duplicates and the write. */
+    private val saving = Mutex()
+
     /** All Books in shelf order. */
     suspend fun all(): List<Book> = database.query { allBooks() }.sortedWith(shelfOrder())
-
-    /** Books on the shelf that are probably the same as [details], apart from the Book [except]. */
-    suspend fun duplicatesOf(details: BookDetails, except: Long? = null): List<Book> =
-        all().filter { it.id != except && it.details.looksLike(details) }
 
     suspend fun find(id: Long): Book? = database.query {
         BookRows.selectAll().where { BookRows.id eq id }.singleOrNull()?.toBook(
@@ -45,22 +54,33 @@ class BookStore(private val database: Database) {
         )
     }
 
-    suspend fun add(details: BookDetails): Book = database.query {
-        val id = BookRows.insert { it.set(details) }[BookRows.id]
-        insertAuthors(id, details.authors)
-        Book(id, details)
+    suspend fun add(details: BookDetails, allowDuplicate: Boolean): SaveResult = saving.withLock {
+        val duplicates = if (allowDuplicate) emptyList() else duplicatesOf(details)
+        if (duplicates.isNotEmpty()) return SaveResult.Duplicates(duplicates)
+        database.query {
+            val id = BookRows.insert { it.set(details) }[BookRows.id]
+            insertAuthors(id, details.authors)
+            SaveResult.Saved(Book(id, details))
+        }
     }
 
-    /** Returns null if there is no such Book. */
-    suspend fun edit(id: Long, details: BookDetails): Book? = database.query {
-        if (BookRows.update({ BookRows.id eq id }) { it.set(details) } == 0) return@query null
-        AuthorRows.deleteWhere { bookId eq id }
-        insertAuthors(id, details.authors)
-        Book(id, details)
+    suspend fun edit(id: Long, details: BookDetails, allowDuplicate: Boolean): SaveResult = saving.withLock {
+        val duplicates = if (allowDuplicate) emptyList() else duplicatesOf(details, except = id)
+        if (duplicates.isNotEmpty()) return SaveResult.Duplicates(duplicates)
+        database.query {
+            if (BookRows.update({ BookRows.id eq id }) { it.set(details) } == 0) return@query SaveResult.NotFound
+            AuthorRows.deleteWhere { bookId eq id }
+            insertAuthors(id, details.authors)
+            SaveResult.Saved(Book(id, details))
+        }
     }
 
     /** Returns whether there was such a Book. */
     suspend fun remove(id: Long): Boolean = database.query { BookRows.deleteWhere { BookRows.id eq id } > 0 }
+
+    /** Books on the shelf that are probably the same as [details], apart from the Book [except]. */
+    private suspend fun duplicatesOf(details: BookDetails, except: Long? = null): List<Book> =
+        all().filter { it.id != except && it.details.looksLike(details) }
 }
 
 private fun allBooks(): List<Book> {

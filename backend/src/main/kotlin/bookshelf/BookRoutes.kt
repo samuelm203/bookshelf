@@ -55,8 +55,7 @@ fun Route.books(store: BookStore, clock: Clock) {
 
     post("/books") {
         val details = call.receiveDetails(clock) ?: return@post
-        if (call.warnedAboutDuplicates(store, details)) return@post
-        call.respond(HttpStatusCode.Created, store.add(details).toResponse())
+        call.respondSaved(store.add(details, call.allowsDuplicate()), HttpStatusCode.Created)
     }
 
     route("/books/{id}") {
@@ -68,9 +67,7 @@ fun Route.books(store: BookStore, clock: Clock) {
         put {
             val id = call.bookId()?.let { store.find(it) }?.id ?: return@put call.respond(HttpStatusCode.NotFound)
             val details = call.receiveDetails(clock) ?: return@put
-            if (call.warnedAboutDuplicates(store, details, except = id)) return@put
-            val book = store.edit(id, details) ?: return@put call.respond(HttpStatusCode.NotFound)
-            call.respond(book.toResponse())
+            call.respondSaved(store.edit(id, details, call.allowsDuplicate()), HttpStatusCode.OK)
         }
 
         delete {
@@ -91,13 +88,14 @@ private suspend fun ApplicationCall.receiveDetails(clock: Clock): BookDetails? {
     return null
 }
 
-/** Answers the request with the duplicates, unless there are none or the Owner accepts them. */
-private suspend fun ApplicationCall.warnedAboutDuplicates(store: BookStore, details: BookDetails, except: Long? = null): Boolean {
-    if (request.queryParameters["allowDuplicate"] == "true") return false
-    val duplicates = store.duplicatesOf(details, except)
-    if (duplicates.isEmpty()) return false
-    respond(HttpStatusCode.Conflict, DuplicatesResponse(duplicates.map { Duplicate(it.id, it.details.title, it.details.authors) }))
-    return true
+/** Whether the Owner has seen the warning about duplicates and wants to save anyway. */
+private fun ApplicationCall.allowsDuplicate() = request.queryParameters["allowDuplicate"] == "true"
+
+private suspend fun ApplicationCall.respondSaved(result: SaveResult, status: HttpStatusCode) = when (result) {
+    is SaveResult.Saved -> respond(status, result.book.toResponse())
+    is SaveResult.Duplicates ->
+        respond(HttpStatusCode.Conflict, DuplicatesResponse(result.books.map { Duplicate(it.id, it.details.title, it.details.authors) }))
+    SaveResult.NotFound -> respond(HttpStatusCode.NotFound)
 }
 
 /** Derived rather than stored: a Book without a Read is one the Owner wants to read. */
