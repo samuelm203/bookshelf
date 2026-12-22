@@ -1,0 +1,72 @@
+# Bookshelf
+
+A personal website for tracking the books you read. One Owner edits the shelf, everyone else can look at it.
+
+Terms are defined in [`CONTEXT.md`](CONTEXT.md), decisions in [`docs/adr`](docs/adr).
+
+## Run it with Docker
+
+Build the image and create a hash of your password:
+
+```bash
+docker build -t bookshelf .
+```
+
+```bash
+docker run --rm -it bookshelf hash-password
+```
+
+Start it with the printed hash. Keep the single quotes, because the hash contains `$`:
+
+```bash
+docker run --rm -p 8080:8080 -v bookshelf-data:/data -e BOOKSHELF_SECURE_COOKIE=false -e BOOKSHELF_PASSWORD_HASH='<hash>' bookshelf
+```
+
+Open <http://localhost:8080>. The login is at `/login` and is not linked anywhere.
+
+## Develop
+
+You need Java 21 and Node.js 22.
+
+Create a password hash once:
+
+```bash
+cd backend && ./gradlew -q installDist && build/install/bookshelf/bin/bookshelf hash-password
+```
+
+Start the API on port 8080:
+
+```bash
+cd backend && BOOKSHELF_SECURE_COOKIE=false BOOKSHELF_PASSWORD_HASH='<hash>' ./gradlew run
+```
+
+Start the frontend, which forwards `/api` to it:
+
+```bash
+cd frontend && npm install && npm run dev
+```
+
+Run the checks:
+
+```bash
+cd backend && ./gradlew build
+```
+
+```bash
+cd frontend && npm run lint && npm run build
+```
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BOOKSHELF_PASSWORD_HASH` | required | Argon2id hash printed by `hash-password` |
+| `BOOKSHELF_DATABASE` | `data/bookshelf.db`, in the container `/data/bookshelf.db` | SQLite file, created if missing |
+| `BOOKSHELF_SECURE_COOKIE` | `true` | Set to `false` only for local use without HTTPS |
+| `BOOKSHELF_CLIENT_IP_HEADER` | none | Header in which your proxy passes on the client's address, used to limit login attempts |
+| `BOOKSHELF_FRONTEND` | none, in the container `/app/frontend` | Directory of the built frontend |
+| `PORT` | `8080` | Port to listen on |
+
+Behind a proxy, set `BOOKSHELF_CLIENT_IP_HEADER`. Otherwise all visitors share the proxy's address, and anyone's failed logins can lock you out for 15 minutes. Only name a header that the proxy always sets itself; on Railway that is `X-Real-IP`.
+
+Run exactly one instance, see [ADR 0001](docs/adr/0001-sqlite-on-a-single-instance.md).
