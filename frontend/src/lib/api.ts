@@ -132,6 +132,11 @@ export async function startRead(bookId: number, startedOn: string): Promise<void
   await request(`/books/${bookId}/reads`, withJson('POST', { startedOn }))
 }
 
+/** Records a finished Read from before; its start may be unknown. */
+export async function recordPastRead(bookId: number, dates: ReadDates): Promise<void> {
+  await request(`/books/${bookId}/past-reads`, withJson('POST', dates))
+}
+
 export async function pauseRead(id: number): Promise<void> {
   await request(`/reads/${id}/pause`, { method: 'POST' })
 }
