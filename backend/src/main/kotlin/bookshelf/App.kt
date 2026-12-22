@@ -27,7 +27,7 @@ fun Application.bookshelf(config: Config, clock: Clock = Clock.systemUTC()) {
         route("/api") {
             install(ownerWrites(sessions))
             login(config, sessions, LoginLimit(clock))
-            shelf(database)
+            books(BookStore(database), clock)
             // Without this, the frontend below would answer unknown API paths.
             route("{...}") { handle { call.respond(HttpStatusCode.NotFound) } }
         }

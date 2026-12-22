@@ -1,0 +1,257 @@
+import { useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Page } from '@/components/Page'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
+import { ApiError, saveBook, type Book, type BookDetails, type Duplicate } from '@/lib/api'
+import { commonLanguages, otherLanguages } from '@/lib/languages'
+import { bookQuery, sessionQuery, shelfQuery } from '@/lib/queries'
+import { BookNotice } from '@/pages/BookPage'
+
+export function AddBookPage() {
+  return (
+    <OwnerPage>
+      <BookForm book={null} />
+    </OwnerPage>
+  )
+}
+
+export function EditBookPage() {
+  const { id = '' } = useParams()
+  const book = useQuery(bookQuery(id))
+  return (
+    <OwnerPage>
+      {book.data ? (
+        <BookForm key={book.data.id} book={book.data} />
+      ) : (
+        book.isError && <BookNotice error={book.error} retry={() => book.refetch()} />
+      )}
+    </OwnerPage>
+  )
+}
+
+/** Sends Visitors to the shelf. The API would reject their changes anyway. */
+function OwnerPage({ children }: { children: ReactNode }) {
+  const session = useQuery(sessionQuery)
+  if (session.data && !session.data.owner) return <Navigate to="/" replace />
+  return <Page>{session.data && children}</Page>
+}
+
+/** What is typed into the form, before numbers are read and empty fields dropped. */
+type Entries = Record<Exclude<keyof BookDetails, 'authors'>, string> & { authors: string[] }
+
+const toEntries = (book: Book | null): Entries => ({
+  title: book?.title ?? '',
+  authors: book?.authors.length ? book.authors : [''],
+  isbn: book?.isbn ?? '',
+  firstPublished: book?.firstPublished?.toString() ?? '',
+  publisher: book?.publisher ?? '',
+  language: book?.language ?? '',
+  pageCount: book?.pageCount?.toString() ?? '',
+})
+
+const toDetails = (entries: Entries): BookDetails => ({
+  ...entries,
+  firstPublished: entries.firstPublished ? Number(entries.firstPublished) : null,
+  pageCount: entries.pageCount ? Number(entries.pageCount) : null,
+})
+
+function BookForm({ book }: { book: Book | null }) {
+  const [entries, setEntries] = useState(() => toEntries(book))
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const mutation = useMutation({
+    mutationFn: (allowDuplicate: boolean) => saveBook(book?.id ?? null, toDetails(entries), allowDuplicate),
+    onSuccess: async (saved) => {
+      queryClient.setQueryData(bookQuery(String(saved.id)).queryKey, saved)
+      await queryClient.invalidateQueries({ queryKey: shelfQuery.queryKey })
+      await navigate(`/books/${saved.id}`, { replace: true })
+    },
+  })
+  const error = mutation.error instanceof ApiError ? mutation.error : null
+  const fieldErrors = error?.fieldErrors ?? {}
+  const duplicates = error?.duplicates ?? []
+
+  function change(changes: Partial<Entries>) {
+    setEntries({ ...entries, ...changes })
+    // An earlier warning or error may not apply to the new entries.
+    if (!mutation.isPending) mutation.reset()
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    mutation.mutate(false)
+  }
+
+  const field = (name: keyof Omit<Entries, 'authors'>) => ({
+    id: name,
+    value: entries[name],
+    error: fieldErrors[name],
+    onChange: (event: { target: { value: string } }) => change({ [name]: event.target.value }),
+  })
+
+  return (
+    <form onSubmit={submit} className="w-full max-w-xl">
+      <h1 className="font-heading text-4xl">{book ? 'Edit book' : 'Add a book'}</h1>
+      <div className="mt-8 grid gap-6">
+        <TextField label="Title" required autoFocus={!book} {...field('title')} />
+        <Authors authors={entries.authors} error={fieldErrors.authors} onChange={(authors) => change({ authors })} />
+        <div className="grid items-start gap-6 sm:grid-cols-2">
+          <TextField label="First published" hint="Negative for years BC" type="number" step={1} {...field('firstPublished')} />
+          <TextField label="Pages" type="number" min={1} max={100000} step={1} {...field('pageCount')} />
+          <Field id="language" label="Language" error={fieldErrors.language}>
+            <NativeSelect
+              id="language"
+              className="w-full"
+              value={entries.language}
+              onChange={(event) => change({ language: event.target.value })}
+              {...describe('language', fieldErrors.language)}
+            >
+              <NativeSelectOption value="">Not specified</NativeSelectOption>
+              <NativeSelectOptGroup label="Common">
+                {commonLanguages.map(({ code, name }) => (
+                  <NativeSelectOption key={code} value={code}>
+                    {name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelectOptGroup>
+              <NativeSelectOptGroup label="Other">
+                {otherLanguages(entries.language).map(({ code, name }) => (
+                  <NativeSelectOption key={code} value={code}>
+                    {name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelectOptGroup>
+            </NativeSelect>
+          </Field>
+          <TextField label="ISBN" {...field('isbn')} />
+        </div>
+        <TextField label="Publisher" {...field('publisher')} />
+      </div>
+      <div className="mt-8 grid gap-4">
+        {duplicates.length > 0 ? (
+          <DuplicateWarning duplicates={duplicates} />
+        ) : (
+          mutation.isError && (
+            <p role="alert" className="text-destructive text-sm">
+              {errorMessage(error)}
+            </p>
+          )
+        )}
+        <div className="flex gap-2">
+          {duplicates.length > 0 ? (
+            <Button key="anyway" type="button" onClick={() => mutation.mutate(true)}>
+              {book ? 'Save anyway' : 'Add anyway'}
+            </Button>
+          ) : (
+            <Button key="save" type="submit" disabled={mutation.isPending}>
+              {book ? 'Save changes' : 'Add book'}
+            </Button>
+          )}
+          <Button variant="outline" asChild>
+            <Link to={book ? `/books/${book.id}` : '/'}>Cancel</Link>
+          </Button>
+        </div>
+      </div>
+    </form>
+  )
+}
+
+function DuplicateWarning({ duplicates }: { duplicates: Duplicate[] }) {
+  return (
+    <div role="alert" className="bg-muted rounded-lg border p-4">
+      <p className="font-medium">This book seems to be on the shelf already:</p>
+      <ul className="mt-1">
+        {duplicates.map(({ id, title, authors }) => (
+          <li key={id} className="wrap-anywhere">
+            <a href={`/books/${id}`} target="_blank" className="underline underline-offset-4">
+              {title}
+            </a>
+            {authors.length > 0 && ` by ${authors.join(', ')}`}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function Authors({ authors, error, onChange }: { authors: string[]; error?: string; onChange: (authors: string[]) => void }) {
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-2 text-sm leading-none font-medium">Authors</legend>
+      {authors.map((author, index) => (
+        <div key={index} className="flex gap-2">
+          <Input
+            aria-label={`Author ${index + 1}`}
+            value={author}
+            onChange={(event) => onChange(authors.with(index, event.target.value))}
+            {...describe('authors', error)}
+          />
+          {authors.length > 1 && (
+            <Button
+              type="button"
+              variant="outline"
+              aria-label={`Remove author ${index + 1}`}
+              onClick={() => onChange(authors.toSpliced(index, 1))}
+            >
+              Remove
+            </Button>
+          )}
+        </div>
+      ))}
+      <FieldError id="authors" error={error} />
+      <Button type="button" variant="outline" className="justify-self-start" onClick={() => onChange([...authors, ''])}>
+        Add another author
+      </Button>
+    </fieldset>
+  )
+}
+
+type TextFieldProps = ComponentProps<typeof Input> & { id: string; label: string; hint?: string; error?: string }
+
+function TextField({ id, label, hint, error, ...input }: TextFieldProps) {
+  return (
+    <Field id={id} label={label} hint={hint} error={error}>
+      <Input id={id} {...input} {...describe(id, error, hint)} />
+    </Field>
+  )
+}
+
+function Field({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+      {hint && !error && (
+        <p id={`${id}-hint`} className="text-muted-foreground text-sm">
+          {hint}
+        </p>
+      )}
+      <FieldError id={id} error={error} />
+    </div>
+  )
+}
+
+function FieldError({ id, error }: { id: string; error?: string }) {
+  if (!error) return null
+  return (
+    <p id={`${id}-error`} className="text-destructive text-sm">
+      {error}
+    </p>
+  )
+}
+
+/** Connects a field to its error or hint for screen readers. */
+function describe(id: string, error?: string, hint?: string) {
+  return { 'aria-invalid': !!error, 'aria-describedby': error ? `${id}-error` : hint ? `${id}-hint` : undefined }
+}
+
+function errorMessage(error: ApiError | null): string {
+  if (error?.status === 400) return 'Some details need another look.'
+  if (error?.status === 401) return 'Your session has ended. Log in again in another tab, then save.'
+  if (error?.status === 404) return 'This book is no longer on the shelf.'
+  return 'Saving failed. Check your connection and try again.'
+}

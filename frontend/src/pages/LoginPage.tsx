@@ -4,12 +4,13 @@ import { Link, Navigate, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { ApiError, getSession, login } from '@/lib/api'
+import { ApiError, login } from '@/lib/api'
+import { sessionQuery } from '@/lib/queries'
 
 export function LoginPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const session = useQuery({ queryKey: ['session'], queryFn: getSession })
+  const session = useQuery(sessionQuery)
   const [password, setPassword] = useState('')
   const mutation = useMutation({
     mutationFn: login,

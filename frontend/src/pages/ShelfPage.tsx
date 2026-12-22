@@ -1,40 +1,49 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
+import { Cover } from '@/components/Cover'
+import { Notice, Page } from '@/components/Page'
+import { StatusLabel } from '@/components/StatusLabel'
 import { Button } from '@/components/ui/button'
-import { ApiError, getSession, getShelf, logout, type Book } from '@/lib/api'
+import type { ShelfBook } from '@/lib/api'
+import { shelfQuery } from '@/lib/queries'
 
 export function ShelfPage() {
-  const shelf = useQuery({ queryKey: ['shelf'], queryFn: getShelf })
-  const session = useQuery({ queryKey: ['session'], queryFn: getSession })
+  const shelf = useQuery(shelfQuery)
+  const addBook = (
+    <Button asChild>
+      <Link to="/books/new">Add book</Link>
+    </Button>
+  )
 
   return (
-    <div className="mx-auto flex min-h-svh max-w-5xl flex-col px-6 sm:px-10">
-      <header className="flex min-h-24 items-center justify-between gap-4">
-        <h1 className="font-heading text-3xl">Bookshelf</h1>
-        {session.data?.owner && <LogoutButton />}
-      </header>
-      <main className="flex flex-1 flex-col pb-24">
-        {shelf.isError ? (
-          <div className="m-auto text-center">
-            <p role="alert">The shelf could not be loaded.</p>
-            <Button variant="outline" className="mt-4" onClick={() => shelf.refetch()}>
+    <Page isHome actions={addBook}>
+      {shelf.data ? (
+        <Books books={shelf.data.books} />
+      ) : (
+        shelf.isError && (
+          <Notice title="The shelf could not be loaded">
+            <Button variant="outline" onClick={() => shelf.refetch()}>
               Try again
             </Button>
-          </div>
-        ) : (
-          shelf.data && <Books books={shelf.data.books} />
-        )}
-      </main>
-    </div>
+          </Notice>
+        )
+      )}
+    </Page>
   )
 }
 
-function Books({ books }: { books: Book[] }) {
+function Books({ books }: { books: ShelfBook[] }) {
   if (books.length === 0) return <EmptyShelf />
   return (
-    <ul className="divide-y">
+    <ul className="grid grid-cols-2 gap-x-6 gap-y-10 pt-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
       {books.map((book) => (
-        <li key={book.id} className="font-heading py-4 text-xl">
-          {book.title}
+        <li key={book.id}>
+          <Link to={`/books/${book.id}`} className="group block rounded-sm outline-offset-8">
+            <Cover {...book} className="transition-transform group-hover:-translate-y-1 motion-reduce:transform-none" />
+            <p className="font-heading mt-4 line-clamp-2 text-lg leading-snug wrap-anywhere">{book.title}</p>
+            <p className="line-clamp-2 text-sm wrap-anywhere">{book.authors.join(', ')}</p>
+            <StatusLabel status={book.status} />
+          </Link>
         </li>
       ))}
     </ul>
@@ -47,35 +56,6 @@ function EmptyShelf() {
       <div aria-hidden className="mx-auto h-28 w-56 border-x border-b-4 border-foreground/25" />
       <p className="font-heading mt-8 text-2xl">The shelf is still empty</p>
       <p className="text-muted-foreground mt-2 text-balance">Books will appear here once the first one is added.</p>
-    </div>
-  )
-}
-
-function LogoutButton() {
-  const queryClient = useQueryClient()
-  const mutation = useMutation({
-    mutationFn: async () => {
-      try {
-        await logout()
-      } catch (error) {
-        // The session had already ended, which is what we want.
-        if (!(error instanceof ApiError && error.status === 401)) throw error
-      }
-    },
-    // Drop everything loaded as the Owner, so nothing private stays on a shared device.
-    onSuccess: () => queryClient.resetQueries(),
-  })
-
-  return (
-    <div className="flex items-center gap-3">
-      {mutation.isError && (
-        <p role="alert" className="text-destructive text-sm">
-          Logging out failed.
-        </p>
-      )}
-      <Button variant="outline" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
-        Log out
-      </Button>
     </div>
   )
 }
