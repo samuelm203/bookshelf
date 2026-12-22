@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Cover } from '@/components/Cover'
 import { NotesAndQuotes, NotesAndQuotesLoss } from '@/components/NotesAndQuotes'
 import { RemoveCoverButton } from '@/components/RemoveCoverButton'
 import { Notice, Page } from '@/components/Page'
+import { Reads } from '@/components/Reads'
 import { StatusLabel } from '@/components/StatusLabel'
 import {
   AlertDialog,
@@ -59,6 +60,7 @@ export function BookNotice({ error, retry }: { error: Error; retry: () => void }
 
 function BookView({ book }: { book: Book }) {
   const isOwner = useIsOwner()
+  const { state } = useLocation()
   const details: [string, string | number | null][] = [
     ['First published', book.firstPublished && formatYear(book.firstPublished)],
     ['Publisher', book.publisher],
@@ -71,7 +73,13 @@ function BookView({ book }: { book: Book }) {
   return (
     <article className="grid gap-8 pt-4 sm:grid-cols-[14rem_1fr] sm:gap-12">
       <div className="w-40 sm:w-full">
-        <Cover {...book} />
+        <Cover key={book.id} {...book} />
+        {/* The form for adding the Book says so when it opens this page. */}
+        {isOwner && !book.hasCover && state?.coverFailed && (
+          <p role="alert" className="mt-3 text-sm">
+            The book was added, but its cover could not be fetched.
+          </p>
+        )}
         {isOwner && book.hasCover && <RemoveCoverButton bookId={book.id} />}
       </div>
       <div className="min-w-0">
@@ -98,6 +106,7 @@ function BookView({ book }: { book: Book }) {
             <RemoveButton book={book} />
           </div>
         )}
+        <Reads key={book.id} bookId={book.id} />
         <NotesAndQuotes bookId={book.id} />
       </div>
     </article>
@@ -105,6 +114,12 @@ function BookView({ book }: { book: Book }) {
 }
 
 function RemoveButton({ book }: { book: Book }) {
+  const belongings = new Intl.ListFormat('en-GB').format([
+    'The book',
+    'its details',
+    ...(book.hasCover ? ['its cover'] : []),
+    ...(book.status === 'want-to-read' ? [] : ['all its reads']),
+  ])
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -132,7 +147,7 @@ function RemoveButton({ book }: { book: Book }) {
         <AlertDialogHeader>
           <AlertDialogTitle className="wrap-anywhere">Remove “{book.title}”?</AlertDialogTitle>
           <AlertDialogDescription>
-            The book, its details and its cover are deleted for good.
+            {belongings} are deleted for good.
             <NotesAndQuotesLoss bookId={book.id} />
           </AlertDialogDescription>
           {mutation.isError && (

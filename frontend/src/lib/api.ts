@@ -1,4 +1,8 @@
-export type Status = 'want-to-read'
+/** Status of a Read. */
+export type ReadStatus = 'reading' | 'paused' | 'finished'
+
+/** Status of a Book. */
+export type Status = 'want-to-read' | ReadStatus
 
 export type ShelfBook = { id: number; title: string; authors: string[]; status: Status; hasCover: boolean }
 
@@ -25,6 +29,11 @@ export type CatalogueResults = {
   incomplete: boolean
 }
 
+/** One pass through a Book. Dates are ISO dates; the start of a past Read may be unknown. */
+export type Read = { id: number; status: ReadStatus; startedOn: string | null; finishedOn: string | null }
+
+export type ReadDates = { startedOn: string | null; finishedOn: string | null }
+
 export type Duplicate = { id: number; title: string; authors: string[] }
 
 /** What a Note and a Quote consist of. The date is an ISO local date. */
@@ -36,7 +45,7 @@ export type BookText = BookTextDetails & { id: number }
 /** Which of the two a text is, as in the API's paths. */
 export type BookTextKind = 'notes' | 'quotes'
 
-export type FieldErrors = Partial<Record<keyof BookDetails | keyof BookTextDetails, string>>
+export type FieldErrors = Partial<Record<keyof BookDetails | keyof ReadDates | keyof BookTextDetails, string>>
 
 export class ApiError extends Error {
   readonly status: number
@@ -112,6 +121,38 @@ export async function removeBook(id: number): Promise<void> {
     await request(`/books/${id}`, { method: 'DELETE' })
   } catch (error) {
     // It was already removed elsewhere, which is what we want.
+    if (!(error instanceof ApiError && error.status === 404)) throw error
+  }
+}
+
+export const getReads = async (bookId: string): Promise<{ reads: Read[] }> =>
+  (await request(`/books/${encodeURIComponent(bookId)}/reads`)).json()
+
+export async function startRead(bookId: number, startedOn: string): Promise<void> {
+  await request(`/books/${bookId}/reads`, withJson('POST', { startedOn }))
+}
+
+export async function pauseRead(id: number): Promise<void> {
+  await request(`/reads/${id}/pause`, { method: 'POST' })
+}
+
+export async function resumeRead(id: number): Promise<void> {
+  await request(`/reads/${id}/resume`, { method: 'POST' })
+}
+
+export async function finishRead(id: number, finishedOn: string): Promise<void> {
+  await request(`/reads/${id}/finish`, withJson('POST', { finishedOn }))
+}
+
+export async function correctRead(id: number, dates: ReadDates): Promise<void> {
+  await request(`/reads/${id}`, withJson('PUT', dates))
+}
+
+/** Deletes a Read; one that is already gone counts as deleted. */
+export async function deleteRead(id: number): Promise<void> {
+  try {
+    await request(`/reads/${id}`, { method: 'DELETE' })
+  } catch (error) {
     if (!(error instanceof ApiError && error.status === 404)) throw error
   }
 }

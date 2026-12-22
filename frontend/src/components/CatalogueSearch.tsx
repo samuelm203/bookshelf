@@ -1,5 +1,14 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -8,20 +17,38 @@ import { formatYear } from '@/lib/format'
 import { languageName } from '@/lib/languages'
 import { catalogueQuery } from '@/lib/queries'
 
+type SearchProps = {
+  /** Whether choosing a Book would replace something the Owner has entered. */
+  asksFirst: boolean
+  onChoose: (book: CatalogueBook) => void
+}
+
 /** Finds Books in the catalogues by title or ISBN, so that the Owner need not type their details. */
-export function CatalogueSearch({ onChoose }: { onChoose: (book: CatalogueBook) => void }) {
+export function CatalogueSearch({ asksFirst, onChoose }: SearchProps) {
   const [text, setText] = useState('')
   const [searched, setSearched] = useState('')
   const search = useQuery(catalogueQuery(searched))
+  // The Book waiting for the Owner's consent stays while the dialog fades out.
+  const [wanted, setWanted] = useState<CatalogueBook | null>(null)
+  const [isAsking, setIsAsking] = useState(false)
+  const chosenResult = useRef<HTMLElement>(null)
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    const wanted = text.trim()
-    if (wanted === searched && search.isError) search.refetch()
-    setSearched(wanted)
+    const next = text.trim()
+    if (next === searched && search.isError) search.refetch()
+    setSearched(next)
   }
 
-  function choose(book: CatalogueBook) {
+  function choose(book: CatalogueBook, result: HTMLElement) {
+    if (!asksFirst) return take(book)
+    chosenResult.current = result
+    setWanted(book)
+    setIsAsking(true)
+  }
+
+  function take(book: CatalogueBook) {
+    setIsAsking(false)
     setSearched('')
     onChoose(book)
   }
@@ -54,11 +81,33 @@ export function CatalogueSearch({ onChoose }: { onChoose: (book: CatalogueBook) 
         <ul className="mt-2 divide-y border-y">
           {search.data.results.map((book, index) => (
             <li key={index}>
-              <Result book={book} onChoose={() => choose(book)} />
+              <Result book={book} onChoose={(result) => choose(book, result)} />
             </li>
           ))}
         </ul>
       )}
+      <AlertDialog open={isAsking} onOpenChange={setIsAsking}>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            // The results are gone once one was taken.
+            const result = chosenResult.current
+            const next = result?.isConnected ? result : document.getElementById('title')
+            next?.focus()
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>Replace what you entered?</AlertDialogTitle>
+            <AlertDialogDescription className="wrap-anywhere">
+              The details of “{wanted?.details.title}” take the place of everything in the form.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep my entries</AlertDialogCancel>
+            <Button onClick={() => wanted && take(wanted)}>Replace</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   )
 }
@@ -76,7 +125,7 @@ function searchErrorMessage(error: Error): string {
   return 'Searching failed. Check your connection and try again, or enter the details below.'
 }
 
-function Result({ book: { details, cover }, onChoose }: { book: CatalogueBook; onChoose: () => void }) {
+function Result({ book: { details, cover }, onChoose }: { book: CatalogueBook; onChoose: (result: HTMLElement) => void }) {
   const facts = [
     details.firstPublished && `First published ${formatYear(details.firstPublished)}`,
     details.publisher,
@@ -84,8 +133,8 @@ function Result({ book: { details, cover }, onChoose }: { book: CatalogueBook; o
     details.pageCount && `${details.pageCount} pages`,
   ].filter(Boolean)
   return (
-    <button type="button" onClick={onChoose} className="hover:bg-muted flex w-full gap-4 px-2 py-3 text-left">
-      <Thumbnail cover={cover} />
+    <button type="button" onClick={(event) => onChoose(event.currentTarget)} className="hover:bg-muted flex w-full gap-4 px-2 py-3 text-left">
+      <Thumbnail key={cover} cover={cover} />
       <span className="min-w-0 wrap-anywhere">
         <span className="font-heading block text-lg leading-snug">{details.title}</span>
         {details.authors.length > 0 && <span className="block text-sm">{details.authors.join(', ')}</span>}

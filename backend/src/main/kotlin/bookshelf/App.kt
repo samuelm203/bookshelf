@@ -24,6 +24,8 @@ fun Application.bookshelf(
     monitor.subscribe(ApplicationStopped) { catalogues.close() }
     val database = openDatabase(config.database)
     val sessions = Sessions(database, clock)
+    val books = BookStore(database)
+    val reads = ReadStore(database)
     val covers = CoverStore(database)
 
     install(ContentNegotiation) { json() }
@@ -35,7 +37,8 @@ fun Application.bookshelf(
         route("/api") {
             install(ownerWrites(sessions))
             login(config, sessions, LoginLimit(clock))
-            books(BookStore(database), covers, catalogues, clock)
+            books(books, reads, covers, catalogues, clock)
+            reads(books, reads, clock)
             covers(covers)
             catalogueSearch(catalogues, sessions, clock)
             notes(NoteStore(database), sessions, clock)

@@ -26,15 +26,22 @@ export function AddBookPage() {
 function AddBook() {
   // Each choice starts the form anew.
   const [choice, setChoice] = useState<{ number: number; book: CatalogueBook | null }>({ number: 0, book: null })
+  const [isEdited, setIsEdited] = useState(false)
+
+  function choose(book: CatalogueBook) {
+    setChoice({ number: choice.number + 1, book })
+    setIsEdited(false)
+  }
+
   return (
     <div className="w-full max-w-xl">
       <h1 className="font-heading text-4xl">Add a book</h1>
-      <CatalogueSearch onChoose={(book) => setChoice({ number: choice.number + 1, book })} />
+      <CatalogueSearch asksFirst={isEdited} onChoose={choose} />
       <h2 className="font-heading mt-10 border-t pt-8 text-2xl">Details</h2>
       <p className="text-muted-foreground mt-1">
         {choice.book ? 'Check them against your copy, above all the pages.' : 'Fill them in by searching above, or by hand.'}
       </p>
-      <BookForm key={choice.number} book={null} found={choice.book} />
+      <BookForm key={choice.number} book={null} found={choice.book} onEdit={() => setIsEdited(true)} />
     </div>
   )
 }
@@ -100,9 +107,10 @@ const toDetails = (entries: Entries): BookDetails => ({
 })
 
 /** Edits a Book, or adds one, starting from what was found in a catalogue if anything was. */
-function BookForm({ book, found }: { book: Book | null; found?: CatalogueBook | null }) {
+function BookForm({ book, found, onEdit }: { book: Book | null; found?: CatalogueBook | null; onEdit?: () => void }) {
   const [entries, setEntries] = useState(() => toEntries(book ?? found?.details))
   const [cover, setCover] = useState(found?.cover ?? null)
+  const [previewFailed, setPreviewFailed] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -111,7 +119,7 @@ function BookForm({ book, found }: { book: Book | null; found?: CatalogueBook | 
     onSuccess: async (saved) => {
       queryClient.setQueryData(bookQuery(String(saved.id)).queryKey, saved)
       await queryClient.invalidateQueries({ queryKey: shelfQuery.queryKey })
-      await navigate(`/books/${saved.id}`, { replace: true })
+      await navigate(`/books/${saved.id}`, { replace: true, state: { coverFailed: cover !== null && !saved.hasCover } })
     },
   })
   const error = mutation.error instanceof ApiError ? mutation.error : null
@@ -124,6 +132,7 @@ function BookForm({ book, found }: { book: Book | null; found?: CatalogueBook | 
 
   function change(changes: Partial<Entries>) {
     setEntries({ ...entries, ...changes })
+    onEdit?.()
     // An earlier warning or error may not apply to the new entries.
     if (!mutation.isPending) mutation.reset()
   }
@@ -143,7 +152,22 @@ function BookForm({ book, found }: { book: Book | null; found?: CatalogueBook | 
   return (
     <form ref={form} onSubmit={submit} className="mt-8">
       <div className="grid gap-6">
-        {cover && <FoundCover cover={cover} onRemove={() => setCover(null)} />}
+        {cover && (
+          <FoundCover
+            cover={cover}
+            onRemove={() => setCover(null)}
+            onError={() => {
+              // The Owner should not save a cover unseen.
+              setCover(null)
+              setPreviewFailed(true)
+            }}
+          />
+        )}
+        {previewFailed && (
+          <p role="alert" className="text-muted-foreground text-sm">
+            The cover could not be loaded, so the book will be added without it.
+          </p>
+        )}
         <TextField label="Title" required autoFocus={!!found} {...field('title')} />
         <Authors authors={entries.authors} error={fieldErrors.authors} onChange={(authors) => change({ authors })} />
         <div className="grid items-start gap-6 sm:grid-cols-2">
@@ -216,14 +240,13 @@ function BookForm({ book, found }: { book: Book | null; found?: CatalogueBook | 
 }
 
 /** The cover that will be saved with the Book, unless the Owner decides against it. */
-function FoundCover({ cover, onRemove }: { cover: string; onRemove: () => void }) {
+function FoundCover({ cover, onRemove, onError }: { cover: string; onRemove: () => void; onError: () => void }) {
   return (
     <div className="flex items-end gap-4">
       <img
         src={catalogueCoverUrl(cover)}
         alt="Cover found for this book"
-        // The Owner should not save a cover unseen.
-        onError={onRemove}
+        onError={onError}
         className="bg-muted aspect-2/3 w-24 rounded-r-sm rounded-l-[2px] object-cover shadow-md shadow-foreground/20"
       />
       <Button type="button" variant="outline" onClick={onRemove}>

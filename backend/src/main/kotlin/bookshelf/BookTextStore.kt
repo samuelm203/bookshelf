@@ -9,7 +9,6 @@ import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
-import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 
@@ -69,9 +68,3 @@ class BookTextRows(name: String) : Table(name) {
     val page = integer("page").nullable()
     override val primaryKey = PrimaryKey(id)
 }
-
-private object BookIds : Table("book") {
-    val id = long("id")
-}
-
-private fun bookExists(id: Long): Boolean = !BookIds.select(BookIds.id).where { BookIds.id eq id }.empty()
