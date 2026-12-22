@@ -77,6 +77,8 @@ class BookTest {
     @Test
     fun `editing replaces all details`() = bookshelfTest {
         val owner = client.owner()
+        val other = owner.add("""{"title":"Emma","authors":["Jane Austen"],"pageCount":474}""").id()
+        val before = client.get("/api/books/$other").json()
         val id = owner.add("""{"title":"Dun","authors":["Frank Herbert","Someone"],"pageCount":400}""").id()
 
         assertEquals(HttpStatusCode.OK, owner.edit(id, """{"title":"Dune","authors":["Frank Herbert"]}""").status)
@@ -85,17 +87,19 @@ class BookTest {
         assertEquals("Dune", book.getValue("title").jsonPrimitive.content)
         assertEquals("""["Frank Herbert"]""", book.getValue("authors").toString())
         assertEquals("null", book.getValue("pageCount").toString())
+        assertEquals(before, client.get("/api/books/$other").json())
     }
 
     @Test
     fun `a removed Book is gone, and its address is not reused`() = bookshelfTest {
         val owner = client.owner()
+        owner.add("""{"title":"Persuasion","authors":["Jane Austen"]}""")
         val id = owner.add("""{"title":"Dune","authors":["Frank Herbert"]}""").id()
 
         assertEquals(HttpStatusCode.NoContent, owner.remove(id).status)
 
         assertEquals(HttpStatusCode.NotFound, client.get("/api/books/$id").status)
-        assertEquals(emptyList(), client.shelfTitles())
+        assertEquals(listOf("Persuasion"), client.shelfTitles())
         assertNotEquals(id, owner.add("""{"title":"Emma"}""").id())
     }
 
@@ -150,6 +154,8 @@ class BookTest {
             """{"title":"Announced","firstPublished":2027}""",
             """{"title":"ISBN with X","isbn":"080442957x"}""",
             """{"title":"ISBN with hyphens","isbn":"978-3-16-148410-0"}""",
+            """{"title":"ISBN as printed","isbn":"ISBN 978-0-14-143951-8"}""",
+            """{"title":"ISBN with its kind","isbn":"ISBN-13: 978\u00a00\u00a014\u00a0143958\u00a07"}""",
             """{"title":"Blank fields","isbn":" ","publisher":"","language":""}""",
         )) assertEquals(HttpStatusCode.Created, owner.add(book).status, book)
     }

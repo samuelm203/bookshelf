@@ -2,6 +2,10 @@ package bookshelf
 
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -70,5 +74,17 @@ class DuplicateTest {
         owner.add(DUNE)
 
         assertEquals(HttpStatusCode.NotFound, owner.edit(99, DUNE).status)
+    }
+
+    @Test
+    fun `the same Book added several times at once lands on the shelf once`() = bookshelfTest {
+        val owner = client.owner()
+        val statuses = coroutineScope {
+            List(8) { async(Dispatchers.IO) { owner.add("""{"title":"Dune","authors":["Frank Herbert"]}""").status } }.awaitAll()
+        }
+
+        assertEquals(1, statuses.count { it == HttpStatusCode.Created })
+        assertEquals(7, statuses.count { it == HttpStatusCode.Conflict })
+        assertEquals(listOf("Dune"), client.shelfTitles())
     }
 }
