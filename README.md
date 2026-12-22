@@ -24,6 +24,10 @@ docker run --rm -p 8080:8080 -v bookshelf-data:/data -e BOOKSHELF_SECURE_COOKIE=
 
 Open <http://localhost:8080>. The login is at `/login` and is not linked anywhere.
 
+## Run it on a server
+
+See [`deploy/README.md`](deploy/README.md).
+
 ## Develop
 
 You need Java 21 and Node.js 22.
@@ -68,6 +72,6 @@ cd frontend && npm run lint && npm run build
 | `BOOKSHELF_GOOGLE_BOOKS_KEY` | none | API key for Google Books, asked when Open Library finds nothing or fails; without it, only Open Library is searched |
 | `PORT` | `8080` | Port to listen on |
 
-Behind a proxy, set `BOOKSHELF_CLIENT_IP_HEADER`. Otherwise all visitors share the proxy's address, and anyone's failed logins can lock you out for 15 minutes. Only name a header that the proxy always sets itself; on Railway that is `X-Real-IP`.
+Behind a proxy, set `BOOKSHELF_CLIENT_IP_HEADER`. Otherwise all visitors share the proxy's address, and anyone's failed logins can lock you out for 15 minutes. Only name a header that the proxy always sets itself.
 
 Run exactly one instance, see [ADR 0001](docs/adr/0001-sqlite-on-a-single-instance.md).

@@ -1,0 +1,7 @@
+# Caddy fetches and renews the certificate for the domain by itself.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy app:8080 {
+		header_up X-Real-IP {remote_host}
+	}
+}

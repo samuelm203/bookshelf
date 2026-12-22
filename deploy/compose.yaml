@@ -1,0 +1,36 @@
+# The app and the HTTPS server in front of it, as run on the server. See README.md.
+name: bookshelf
+
+services:
+  app:
+    image: bookshelf:current
+    build: ..
+    restart: unless-stopped
+    environment:
+      BOOKSHELF_PASSWORD_HASH: ${BOOKSHELF_PASSWORD_HASH:?Run set-password.sh first}
+      BOOKSHELF_GOOGLE_BOOKS_KEY: ${BOOKSHELF_GOOGLE_BOOKS_KEY:-}
+      # Caddy sets it itself on every request, so a client cannot forge it.
+      BOOKSHELF_CLIENT_IP_HEADER: X-Real-IP
+    volumes:
+      - ${DATA_DIR:-/var/lib/bookshelf}:/data
+    ports:
+      # Only for the health check on the server itself.
+      - 127.0.0.1:8080:8080
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN is missing in the settings file}
+    ports:
+      - 80:80
+      - 443:443
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates, which must survive restarts.
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:
