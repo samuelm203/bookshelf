@@ -1,11 +1,12 @@
-FROM node:22-alpine AS frontend
+# Both build results run on any processor, so they are built once, on the machine doing the build.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend
 WORKDIR /src
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-FROM eclipse-temurin:21-jdk AS backend
+FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk AS backend
 WORKDIR /src
 COPY backend/gradlew backend/settings.gradle.kts backend/build.gradle.kts ./
 COPY backend/gradle ./gradle

@@ -5,6 +5,7 @@ after 30 days, so the maintainer chose an Oracle Cloud Always Free server instea
 serves `bookshelf.samuelming.ch`.
 
 This means we run the server ourselves. Docker Compose starts the app and Caddy for HTTPS, a systemd timer updates
-from `main` every night, and the server itself pulls, so no access to it is stored on GitHub. The nightly database
+from `main` every night, and the server itself pulls, so no access to it is stored on GitHub. GitHub builds the image
+and publishes it publicly on ghcr.io, because the free server available in Zurich has only 1 GB of memory. The nightly database
 copies stay on the server, which the maintainer accepted; losing the server loses the data. SQLite on one instance
 (ADR 0001) is unchanged.

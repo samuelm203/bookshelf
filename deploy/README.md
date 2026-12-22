@@ -4,8 +4,9 @@ Bookshelf runs at <https://bookshelf.samuelming.ch> on a free Oracle Cloud serve
 [ADR 0003](../docs/adr/0003-host-on-an-oracle-free-server.md). Two containers run there: the app, and Caddy, which
 serves HTTPS and fetches the certificate by itself.
 
-Every night at 03:17 (server time, UTC) the server saves a copy of the database, then builds and starts the newest
-`main`. A version that does not start is replaced by the one before it.
+Every night at 03:17 (server time, UTC) the server saves a copy of the database, then downloads and starts the newest
+`main`. GitHub builds that image after every merge, once the checks have passed. A version that does not start is
+replaced by the one before it.
 
 ## Set it up
 
@@ -16,7 +17,8 @@ against their current pages. Names may differ slightly.
    region cannot be changed later; Switzerland North (Zurich) is the closest.
 2. **Server.** In the console, create a compute instance:
    - Image: Canonical Ubuntu 24.04.
-   - Shape: Ampere (`VM.Standard.A1.Flex`), 1 OCPU and 6 GB, marked "Always Free eligible".
+   - Shape: `VM.Standard.E2.1.Micro` (AMD, 1 GB), or Ampere `VM.Standard.A1.Flex` with 1 OCPU and 6 GB where one is
+     free. Both are marked "Always Free eligible".
    - Networking: a public subnet with a public IPv4 address.
    - SSH keys: let the console generate a pair and save the private key.
 
@@ -30,7 +32,7 @@ against their current pages. Names may differ slightly.
    ssh -i <private-key-file> ubuntu@<public-ip>
    ```
 
-   Then run these two commands. The second takes several minutes and asks for your password for Bookshelf:
+   Then run these two commands. The second takes a few minutes and asks for your password for Bookshelf:
 
    ```bash
    curl -fsSLO https://raw.githubusercontent.com/samuelm203/bookshelf/main/deploy/setup.sh

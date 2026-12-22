@@ -53,3 +53,20 @@ jobs:
           curl --fail --silent --show-error http://localhost:8080/ | grep -F '<title>Bookshelf</title>'
       - if: failure()
         run: docker logs bookshelf
+
+  # The server downloads this image instead of building, which it is too small for.
+  publish:
+    if: github.event_name == 'push'
+    needs: [backend, frontend, container]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      # A builder which can make images for both processor types of Oracle's free servers.
+      - run: docker buildx create --use
+      - run: >-
+          docker buildx build --push --platform linux/amd64,linux/arm64
+          -t "ghcr.io/${{ github.repository }}:${{ github.sha }}" -t "ghcr.io/${{ github.repository }}:latest" .

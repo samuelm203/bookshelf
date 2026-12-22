@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds and starts the newest version of main, if it is not running already.
+# Downloads and starts the newest version of main, if it is not running already.
 # A version that does not start is replaced by the one before it.
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
@@ -13,9 +13,12 @@ main() {
     return
   fi
 
-  git -C "$REPO_DIR" reset -q --hard "$latest"
   docker image inspect bookshelf:current >/dev/null 2>&1 && docker tag bookshelf:current bookshelf:previous
-  compose build --pull app
+  if ! fetch_image "$latest"; then
+    echo "GitHub has no image of $latest yet. The next run tries again." >&2
+    return 1
+  fi
+  git -C "$REPO_DIR" reset -q --hard "$latest"
   compose pull -q caddy
   compose up -d
 
@@ -23,7 +26,7 @@ main() {
     echo "The new version does not start." >&2
     if docker image inspect bookshelf:previous >/dev/null 2>&1; then
       docker tag bookshelf:previous bookshelf:current
-      compose up -d --no-build
+      compose up -d
       echo "The version before it is running again." >&2
     fi
     return 1
