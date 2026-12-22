@@ -1,5 +1,6 @@
 export const formatYear = (year: number) => (year < 0 ? `${-year} BC` : String(year))
 
+// An ISO date without a time is read as UTC, so it must be shown as UTC too.
 const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' })
 
 /** Writes out an ISO date, such as 5 January 2026. */

@@ -31,6 +31,8 @@ fun Application.bookshelf(config: Config, clock: Clock = Clock.systemUTC()) {
             login(config, sessions, LoginLimit(clock))
             books(books, reads, clock)
             reads(books, reads, clock)
+            notes(NoteStore(database), sessions, clock)
+            quotes(QuoteStore(database), sessions, clock)
             // Without this, the frontend below would answer unknown API paths.
             route("{...}") { handle { call.respond(HttpStatusCode.NotFound) } }
         }

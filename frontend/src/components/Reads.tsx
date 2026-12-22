@@ -31,28 +31,37 @@ import { bookQuery, readsQuery, shelfQuery, useIsOwner } from '@/lib/queries'
 type Task = DatesTask | { kind: 'delete'; read: Read }
 type DatesTask = { kind: 'start' } | { kind: 'finish' | 'correct'; read: Read }
 
+/** One request of the Owner. It stays after closing, so the dialog keeps its content while it fades out. */
+type Dialog = { request: number; task: Task; open: boolean }
+
 /** All Reads of a Book, which the Owner can also change here. */
 export function Reads({ bookId }: { bookId: number }) {
   const isOwner = useIsOwner()
   const reads = useQuery(readsQuery(String(bookId)))
-  const [task, setTask] = useState<Task | null>(null)
-  const [open, setOpen] = useState(false)
+  const [dialog, setDialog] = useState<Dialog | null>(null)
+  const lastRequest = useRef(0)
   const heading = useRef<HTMLHeadingElement>(null)
   const opener = useRef<HTMLElement | null>(null)
 
-  async function ask(next: Task) {
-    opener.current = document.activeElement as HTMLElement | null
-    if (next.kind === 'correct') {
-      // The dates on the page may have been corrected elsewhere, so the form starts from the current ones.
-      const { id } = next.read
-      const { data } = await reads.refetch()
-      const current = data?.reads.find((read) => read.id === id)
-      if (!current) return
-      next = { ...next, read: current }
-    }
-    setTask(next)
-    setOpen(true)
+  function show(request: number, task: Task, openedBy: Element | null) {
+    opener.current = openedBy as HTMLElement | null
+    setDialog({ request, task, open: true })
   }
+
+  const ask = (task: Task) => show(++lastRequest.current, task, document.activeElement)
+
+  /** Starts from the current dates, because those on the page may have been corrected elsewhere. Fails if they can't be loaded. */
+  async function askForDates(readId: number) {
+    const request = ++lastRequest.current
+    const openedBy = document.activeElement
+    const { data } = await reads.refetch({ throwOnError: true })
+    const read = data?.reads.find(({ id }) => id === readId)
+    if (read && request === lastRequest.current) show(request, { kind: 'correct', read }, openedBy)
+  }
+
+  /** Closes the dialog of one request, but not a later one that was opened while the first was still saving. */
+  const close = (request: number) =>
+    setDialog((current) => (current?.request === request ? { ...current, open: false } : current))
 
   if (!reads.data) {
     return (
@@ -87,12 +96,12 @@ export function Reads({ bookId }: { bookId: number }) {
             <li key={read.id} className="py-4">
               <StatusLabel status={read.status} />
               <Dates read={read} />
-              {isOwner && <Controls bookId={bookId} read={read} ask={ask} />}
+              {isOwner && <Controls bookId={bookId} read={read} ask={ask} askForDates={askForDates} />}
             </li>
           ))}
         </ul>
       )}
-      <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialog open={dialog?.open ?? false} onOpenChange={() => dialog && close(dialog.request)}>
         <AlertDialogContent
           onCloseAutoFocus={(event) => {
             event.preventDefault()
@@ -101,8 +110,12 @@ export function Reads({ bookId }: { bookId: number }) {
             target?.focus()
           }}
         >
-          {task?.kind === 'delete' && <DeleteRead bookId={bookId} read={task.read} close={() => setOpen(false)} />}
-          {task && task.kind !== 'delete' && <DatesForm bookId={bookId} task={task} close={() => setOpen(false)} />}
+          {dialog &&
+            (dialog.task.kind === 'delete' ? (
+              <DeleteRead key={dialog.request} bookId={bookId} read={dialog.task.read} close={() => close(dialog.request)} />
+            ) : (
+              <DatesForm key={dialog.request} bookId={bookId} task={dialog.task} close={() => close(dialog.request)} />
+            ))}
         </AlertDialogContent>
       </AlertDialog>
     </section>
@@ -126,9 +139,12 @@ function Dates({ read: { startedOn, finishedOn } }: { read: Read }) {
   )
 }
 
-function Controls({ bookId, read, ask }: { bookId: number; read: Read; ask: (task: Task) => void }) {
+type ControlsProps = { bookId: number; read: Read; ask: (task: Task) => void; askForDates: (readId: number) => Promise<void> }
+
+function Controls({ bookId, read, ask, askForDates }: ControlsProps) {
   const paused = read.status === 'paused'
   const toggle = useReadMutation(bookId, () => (paused ? resumeRead(read.id) : pauseRead(read.id)))
+  const editing = useMutation({ mutationFn: () => askForDates(read.id) })
 
   return (
     <>
@@ -144,13 +160,18 @@ function Controls({ bookId, read, ask }: { bookId: number; read: Read; ask: (tas
             </Button>
           </>
         )}
-        <Button size="sm" variant="outline" onClick={() => ask({ kind: 'correct', read })}>
+        <Button size="sm" variant="outline" onClick={() => !editing.isPending && editing.mutate()}>
           Edit dates
         </Button>
         <Button size="sm" variant="destructive" onClick={() => ask({ kind: 'delete', read })}>
           Delete
         </Button>
       </div>
+      {editing.isError && (
+        <p role="alert" className="text-destructive mt-2 text-sm">
+          The current dates could not be loaded. Try again.
+        </p>
+      )}
       {toggle.isError && <ErrorMessage error={toggle.error} className="mt-2" />}
     </>
   )

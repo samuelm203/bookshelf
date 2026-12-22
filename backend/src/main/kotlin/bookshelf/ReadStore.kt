@@ -1,7 +1,5 @@
 package bookshelf
 
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
@@ -52,9 +50,6 @@ private val newestFirst = compareByDescending<Read> { it.isOpen }
     .thenByDescending { it.id }
 
 class ReadStore(private val database: Database) {
-    /** Lets one check and write finish before the next; SQLite would refuse the later one instead of making it wait. */
-    private val saving = Mutex()
-
     /** The Reads of every Book that has any, newest first. */
     suspend fun byBook(): Map<Long, List<Read>> = database.query {
         ReadRows.selectAll().map { it.toRead() }.sortedWith(newestFirst).groupBy { it.bookId }
@@ -63,13 +58,11 @@ class ReadStore(private val database: Database) {
     /** The Reads of one Book, newest first. */
     suspend fun of(bookId: Long): List<Read> = database.query { readsOf(bookId) }
 
-    suspend fun start(bookId: Long, startedOn: LocalDate): ReadChange = saving.withLock {
-        database.query {
-            if (!bookExists(bookId)) return@query ReadChange.NotFound
-            if (readsOf(bookId).any { it.isOpen }) return@query ReadChange.Conflict
-            val id = ReadRows.insert { it.set(Read(0, bookId, startedOn)) }[ReadRows.id]
-            ReadChange.Done(Read(id, bookId, startedOn))
-        }
+    suspend fun start(bookId: Long, startedOn: LocalDate): ReadChange = database.query {
+        if (!bookExists(bookId)) return@query ReadChange.NotFound
+        if (readsOf(bookId).any { it.isOpen }) return@query ReadChange.Conflict
+        val id = ReadRows.insert { it.set(Read(0, bookId, startedOn)) }[ReadRows.id]
+        ReadChange.Done(Read(id, bookId, startedOn))
     }
 
     suspend fun setPaused(id: Long, paused: Boolean): ReadChange =
@@ -92,12 +85,10 @@ class ReadStore(private val database: Database) {
     suspend fun delete(id: Long): Boolean = database.query { ReadRows.deleteWhere { ReadRows.id eq id } > 0 }
 
     /** Checks and saves in one transaction, so nothing can change the Read in between. */
-    private suspend fun change(id: Long, decide: (Read) -> ReadChange): ReadChange = saving.withLock {
-        database.query {
-            val read = ReadRows.selectAll().where { ReadRows.id eq id }.singleOrNull()?.toRead() ?: return@query ReadChange.NotFound
-            decide(read).also { change ->
-                if (change is ReadChange.Done) ReadRows.update({ ReadRows.id eq id }) { it.set(change.read) }
-            }
+    private suspend fun change(id: Long, decide: (Read) -> ReadChange): ReadChange = database.query {
+        val read = ReadRows.selectAll().where { ReadRows.id eq id }.singleOrNull()?.toRead() ?: return@query ReadChange.NotFound
+        decide(read).also { change ->
+            if (change is ReadChange.Done) ReadRows.update({ ReadRows.id eq id }) { it.set(change.read) }
         }
     }
 }

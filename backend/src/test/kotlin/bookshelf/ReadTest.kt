@@ -115,6 +115,30 @@ class ReadTest {
     }
 
     @Test
+    fun `changes to Reads and Books at the same moment wait for each other`() = bookshelfTest {
+        val books = listOf("Dune", "Emma").map { client.addBook(it) }
+        val api = client.readApi()
+        val owner = client.owner()
+        val reads = books.map { api.start(it).id() }
+
+        val statuses = coroutineScope {
+            List(30) { round ->
+                val book = books[round % 2]
+                val read = reads[round % 2]
+                listOf<suspend () -> HttpResponse>(
+                    { api.pause(read) },
+                    { api.correct(read, """{"startedOn":"2025-03-02"}""") },
+                    { owner.edit(book, """{"title":"Book $book, edition $round"}""", "?allowDuplicate=true") },
+                    { client.get("/api/shelf") },
+                    { client.get("/api/books/$book/reads") },
+                ).map { async { it().status } }
+            }.flatten().awaitAll()
+        }
+
+        assertEquals(setOf(HttpStatusCode.OK), statuses.toSet())
+    }
+
+    @Test
     fun `a finished Book can be read again, and both Reads keep their dates`() = bookshelfTest {
         val book = client.addBook("Dune")
         val api = client.readApi()
@@ -135,13 +159,14 @@ class ReadTest {
     fun `Reads are listed newest first, whatever order they were entered in`() = bookshelfTest {
         val book = client.addBook("Dune")
         val api = client.readApi()
-        val newer = api.start(book, "2024-01-01").id().also { api.finish(it, "2024-02-01") }
-        val older = api.start(book, "2020-01-01").id().also { api.finish(it, "2020-02-01") }
+        val middle = api.start(book, "2022-01-01").id().also { api.finish(it, "2022-02-01") }
+        val newest = api.start(book, "2024-01-01").id().also { api.finish(it, "2024-02-01") }
+        val oldest = api.start(book, "2020-01-01").id().also { api.finish(it, "2020-02-01") }
 
         val ids = client.get("/api/books/$book/reads").json().getValue("reads").jsonArray
             .map { it.jsonObject.getValue("id").jsonPrimitive.content.toLong() }
 
-        assertEquals(listOf(newer, older), ids)
+        assertEquals(listOf(newest, middle, oldest), ids)
     }
 
     @Test

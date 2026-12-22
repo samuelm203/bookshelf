@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Cover } from '@/components/Cover'
+import { NotesAndQuotes, NotesAndQuotesLoss } from '@/components/NotesAndQuotes'
 import { Notice, Page } from '@/components/Page'
 import { Reads } from '@/components/Reads'
 import { StatusLabel } from '@/components/StatusLabel'
@@ -29,7 +30,7 @@ export function BookPage() {
     <Page>
       {/* A book removed elsewhere may still be cached. */}
       {book.data && !isNotFound(book.error) ? (
-        <BookView book={book.data} />
+        <BookView key={book.data.id} book={book.data} />
       ) : (
         book.isError && <BookNotice error={book.error} retry={() => book.refetch()} />
       )}
@@ -95,6 +96,7 @@ function BookView({ book }: { book: Book }) {
           </div>
         )}
         <Reads key={book.id} bookId={book.id} />
+        <NotesAndQuotes bookId={book.id} />
       </div>
     </article>
   )
@@ -131,6 +133,7 @@ function RemoveButton({ book }: { book: Book }) {
             {book.status === 'want-to-read'
               ? 'The book and its details are deleted for good.'
               : 'The book, its details and all its reads are deleted for good.'}
+            <NotesAndQuotesLoss bookId={book.id} />
           </AlertDialogDescription>
           {mutation.isError && (
             <p role="alert" className="text-destructive text-sm">

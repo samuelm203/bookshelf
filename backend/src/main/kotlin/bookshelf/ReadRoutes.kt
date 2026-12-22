@@ -42,9 +42,6 @@ private data class ReadsResponse(val reads: List<ReadResponse>)
 @Serializable
 private data class ReadResponse(val id: Long, val status: Status, val startedOn: String?, val finishedOn: String?)
 
-@Serializable
-private data class ReadProblemsResponse(val errors: Map<String, String>)
-
 /** Dates as entered, in ISO form. Which of them are needed depends on the request. */
 @Serializable
 private data class ReadDates(val startedOn: String? = null, val finishedOn: String? = null) {
@@ -115,7 +112,7 @@ private suspend fun ApplicationCall.receiveDates(required: String, clock: Clock)
     val dates = receive<ReadDates>().tidied()
     val problems = dates.problems(required, clock)
     if (problems.isEmpty()) return dates
-    respond(HttpStatusCode.BadRequest, ReadProblemsResponse(problems))
+    respond(HttpStatusCode.BadRequest, ProblemsResponse(problems))
     return null
 }
 
@@ -125,7 +122,7 @@ private suspend fun ApplicationCall.respondToChange(
     change: suspend (Long) -> ReadChange,
 ) = when (val result = id()?.let { change(it) } ?: ReadChange.NotFound) {
     is ReadChange.Done -> respond(success, result.read.toResponse())
-    is ReadChange.Invalid -> respond(HttpStatusCode.BadRequest, ReadProblemsResponse(result.problems))
+    is ReadChange.Invalid -> respond(HttpStatusCode.BadRequest, ProblemsResponse(result.problems))
     ReadChange.NotFound -> respond(HttpStatusCode.NotFound)
     ReadChange.Conflict -> respond(HttpStatusCode.Conflict)
 }

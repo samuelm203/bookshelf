@@ -34,7 +34,7 @@ private data class BookResponse(
 )
 
 @Serializable
-private data class ProblemsResponse(val errors: Map<String, String>)
+data class ProblemsResponse(val errors: Map<String, String>)
 
 @Serializable
 private data class DuplicatesResponse(val duplicates: List<Duplicate>)

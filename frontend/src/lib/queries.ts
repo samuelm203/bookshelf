@@ -1,5 +1,5 @@
-import { queryOptions, useQuery } from '@tanstack/react-query'
-import { ApiError, getBook, getReads, getSession, getShelf } from '@/lib/api'
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiError, getBook, getBookTexts, getReads, getSession, getShelf, type BookTextKind } from '@/lib/api'
 
 export const shelfQuery = queryOptions({ queryKey: ['shelf'], queryFn: getShelf })
 
@@ -11,6 +11,26 @@ export const bookQuery = (id: string) =>
     queryFn: () => getBook(id),
     retry: (failures, error) => failures < 1 && !isNotFound(error),
   })
+
+export const bookTextsQuery = (kind: BookTextKind, bookId: number) =>
+  queryOptions({
+    queryKey: ['book', String(bookId), kind],
+    queryFn: () => getBookTexts(kind, bookId),
+    // Editing starts from what is listed, so never list an old copy when coming back to the page.
+    gcTime: 0,
+    retry: (failures, error) => failures < 1 && !(error instanceof ApiError && error.status < 500),
+  })
+
+/** The Notes or Quotes of a Book, for use in what only the Owner sees. */
+export function useBookTexts(kind: BookTextKind, bookId: number) {
+  const queryClient = useQueryClient()
+  const isOwner = useIsOwner()
+  return useQuery({
+    ...bookTextsQuery(kind, bookId),
+    // Logging out refetches what is on screen before it renders again, so the cached session is checked as well.
+    enabled: () => isOwner && (queryClient.getQueryData(sessionQuery.queryKey)?.owner ?? false),
+  })
+}
 
 /** The Book as a form starts from it: loaded anew for each form, and left alone while the form is open. */
 export const editedBookQuery = (id: string) =>

@@ -25,7 +25,16 @@ export type ReadDates = { startedOn: string | null; finishedOn: string | null }
 
 export type Duplicate = { id: number; title: string; authors: string[] }
 
-export type FieldErrors = Partial<Record<keyof BookDetails | keyof ReadDates, string>>
+/** What a Note and a Quote consist of. The date is an ISO local date. */
+export type BookTextDetails = { text: string; date: string; page: number | null }
+
+/** A Note or a Quote. */
+export type BookText = BookTextDetails & { id: number }
+
+/** Which of the two a text is, as in the API's paths. */
+export type BookTextKind = 'notes' | 'quotes'
+
+export type FieldErrors = Partial<Record<keyof BookDetails | keyof ReadDates | keyof BookTextDetails, string>>
 
 export class ApiError extends Error {
   readonly status: number
@@ -108,6 +117,27 @@ export async function deleteRead(id: number): Promise<void> {
   try {
     await request(`/reads/${id}`, { method: 'DELETE' })
   } catch (error) {
+    if (!(error instanceof ApiError && error.status === 404)) throw error
+  }
+}
+
+/** The Notes or Quotes of a Book, newest first. Only the Owner may ask for them. */
+export async function getBookTexts(kind: BookTextKind, bookId: number): Promise<BookText[]> {
+  const body: Record<BookTextKind, BookText[]> = await (await request(`/books/${bookId}/${kind}`)).json()
+  return body[kind]
+}
+
+/** Adds a Note or Quote, or replaces the one with the given id. */
+export async function saveBookText(kind: BookTextKind, bookId: number, id: number | null, details: BookTextDetails): Promise<void> {
+  const path = `/books/${bookId}/${kind}`
+  await (id === null ? request(path, withJson('POST', details)) : request(`${path}/${id}`, withJson('PUT', details)))
+}
+
+export async function removeBookText(kind: BookTextKind, bookId: number, id: number): Promise<void> {
+  try {
+    await request(`/books/${bookId}/${kind}/${id}`, { method: 'DELETE' })
+  } catch (error) {
+    // Already gone, which is what we want.
     if (!(error instanceof ApiError && error.status === 404)) throw error
   }
 }
