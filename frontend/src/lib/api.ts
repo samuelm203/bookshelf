@@ -45,7 +45,7 @@ export type BookText = BookTextDetails & { id: number }
 /** Which of the two a text is, as in the API's paths. */
 export type BookTextKind = 'notes' | 'quotes'
 
-export type FieldErrors = Partial<Record<keyof BookDetails | keyof ReadDates | keyof BookTextDetails, string>>
+export type FieldErrors = Partial<Record<keyof BookDetails | keyof ReadDates | keyof BookTextDetails | keyof ReadingSessionDetails, string>>
 
 export class ApiError extends Error {
   readonly status: number
@@ -189,4 +189,39 @@ export async function login(password: string): Promise<void> {
 
 export async function logout(): Promise<void> {
   await request('/logout', { method: 'POST' })
+}
+
+/** What the Owner enters about a sitting: how far they got, as a page or a percentage. */
+export type ReadingSessionDetails = { date: string; page: number | null; percentage: number | null }
+
+/**
+ * A Reading Session. Its page or percentage is what was entered; atPage and atPercentage add what is converted from it,
+ * if the Book has a page count. pagesRead counts from the previous session, if that can be told.
+ */
+export type ReadingSession = ReadingSessionDetails & {
+  id: number
+  atPage: number | null
+  atPercentage: number | null
+  pagesRead: number | null
+}
+
+/** The sessions of a Read, latest first. Only the Owner may ask for them. */
+export async function getReadingSessions(readId: number): Promise<ReadingSession[]> {
+  const body: { sessions: ReadingSession[] } = await (await request(`/reads/${readId}/reading-sessions`)).json()
+  return body.sessions
+}
+
+/** Adds a Reading Session, or corrects the one with the given id. */
+export async function saveReadingSession(readId: number, id: number | null, details: ReadingSessionDetails): Promise<void> {
+  const path = `/reads/${readId}/reading-sessions`
+  await (id === null ? request(path, withJson('POST', details)) : request(`${path}/${id}`, withJson('PUT', details)))
+}
+
+export async function removeReadingSession(readId: number, id: number): Promise<void> {
+  try {
+    await request(`/reads/${readId}/reading-sessions/${id}`, { method: 'DELETE' })
+  } catch (error) {
+    // Already gone, which is what we want.
+    if (!(error instanceof ApiError && error.status === 404)) throw error
+  }
 }

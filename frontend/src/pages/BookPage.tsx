@@ -118,7 +118,7 @@ function RemoveButton({ book }: { book: Book }) {
     'The book',
     'its details',
     ...(book.hasCover ? ['its cover'] : []),
-    ...(book.status === 'want-to-read' ? [] : ['all its reads']),
+    ...(book.status === 'want-to-read' ? [] : ['all its reads with their reading sessions']),
   ])
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()

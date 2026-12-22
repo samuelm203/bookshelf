@@ -39,6 +39,7 @@ fun Application.bookshelf(
             login(config, sessions, LoginLimit(clock))
             books(books, reads, covers, catalogues, clock)
             reads(books, reads, clock)
+            readingSessions(ReadingSessionStore(database), sessions, clock)
             covers(covers)
             catalogueSearch(catalogues, sessions, clock)
             notes(NoteStore(database), sessions, clock)

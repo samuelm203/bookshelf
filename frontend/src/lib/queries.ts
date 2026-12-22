@@ -1,5 +1,15 @@
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, getBook, getBookTexts, getReads, getSession, getShelf, searchCatalogues, type BookTextKind } from '@/lib/api'
+import {
+  ApiError,
+  getBook,
+  getBookTexts,
+  getReadingSessions,
+  getReads,
+  getSession,
+  getShelf,
+  searchCatalogues,
+  type BookTextKind,
+} from '@/lib/api'
 
 export const shelfQuery = queryOptions({ queryKey: ['shelf'], queryFn: getShelf })
 
@@ -53,6 +63,16 @@ export const readsQuery = (bookId: string) =>
     queryKey: [...bookQuery(bookId).queryKey, 'reads'],
     queryFn: () => getReads(bookId),
     retry: (failures, error) => failures < 1 && !isNotFound(error),
+  })
+
+/** Below the Read's Book, so whatever refreshes the Book does the same to the sessions. Only the Owner may ask. */
+export const readingSessionsQuery = (bookId: number, readId: number) =>
+  queryOptions({
+    queryKey: [...readsQuery(String(bookId)).queryKey, readId, 'sessions'],
+    queryFn: () => getReadingSessions(readId),
+    // They are converted with the page count, which may be edited elsewhere, and editing starts from what is listed.
+    gcTime: 0,
+    retry: (failures, error) => failures < 1 && !(error instanceof ApiError && error.status < 500),
   })
 
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404

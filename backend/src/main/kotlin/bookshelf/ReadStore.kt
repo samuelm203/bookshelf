@@ -77,7 +77,13 @@ class ReadStore(private val database: Database) {
         change(id) { if (it.isOpen) ReadChange.Done(it.copy(paused = paused)) else ReadChange.Conflict }
 
     suspend fun finish(id: Long, finishedOn: LocalDate): ReadChange =
-        change(id) { if (it.isOpen) it.copy(finishedOn = finishedOn, paused = false).ifInOrder() else ReadChange.Conflict }
+        change(id) {
+            when {
+                !it.isOpen -> ReadChange.Conflict
+                lastSessionDate(id)?.let { last -> finishedOn < last } == true -> sessionAfter
+                else -> it.copy(finishedOn = finishedOn, paused = false).ifInOrder()
+            }
+        }
 
     /** Corrects the dates of a Read, but neither finishes nor reopens it. */
     suspend fun correct(id: Long, startedOn: LocalDate?, finishedOn: LocalDate?): ReadChange = change(id) {
@@ -87,6 +93,9 @@ class ReadStore(private val database: Database) {
             it.isOpen && finishedOn != null -> ReadChange.Conflict
             !it.isOpen && finishedOn == null ->
                 ReadChange.Invalid(mapOf("finishedOn" to "This read is finished, so it needs a finish date."))
+            startedOn != null && firstSessionDate(id)?.let { first -> startedOn > first } == true ->
+                ReadChange.Invalid(mapOf("startedOn" to "There is a reading session before this date."))
+            finishedOn != null && lastSessionDate(id)?.let { last -> finishedOn < last } == true -> sessionAfter
             else -> it.copy(startedOn = startedOn, finishedOn = finishedOn).ifInOrder()
         }
     }
@@ -96,12 +105,14 @@ class ReadStore(private val database: Database) {
 
     /** Checks and saves in one transaction, so nothing can change the Read in between. */
     private suspend fun change(id: Long, decide: (Read) -> ReadChange): ReadChange = database.query {
-        val read = ReadRows.selectAll().where { ReadRows.id eq id }.singleOrNull()?.toRead() ?: return@query ReadChange.NotFound
+        val read = readWithId(id) ?: return@query ReadChange.NotFound
         decide(read).also { change ->
             if (change is ReadChange.Done) ReadRows.update({ ReadRows.id eq id }) { it.set(change.read) }
         }
     }
 }
+
+private val sessionAfter = ReadChange.Invalid(mapOf("finishedOn" to "There is a reading session after this date."))
 
 private fun Read.ifInOrder(): ReadChange =
     if (startedOn != null && finishedOn != null && finishedOn < startedOn) {
@@ -109,6 +120,9 @@ private fun Read.ifInOrder(): ReadChange =
     } else {
         ReadChange.Done(this)
     }
+
+/** For checks inside another store's transaction. */
+fun readWithId(id: Long): Read? = ReadRows.selectAll().where { ReadRows.id eq id }.singleOrNull()?.toRead()
 
 private fun readsOf(bookId: Long): List<Read> =
     ReadRows.selectAll().where { ReadRows.bookId eq bookId }.map { it.toRead() }.sortedWith(newestFirst)

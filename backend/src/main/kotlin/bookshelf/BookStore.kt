@@ -86,6 +86,10 @@ class BookStore(private val database: Database) {
 /** For checks inside another store's transaction. */
 fun bookExists(id: Long): Boolean = !BookRows.selectAll().where { BookRows.id eq id }.empty()
 
+/** Null also if there is no such Book. For use inside another store's transaction. */
+fun pageCountOf(bookId: Long): Int? =
+    BookRows.selectAll().where { BookRows.id eq bookId }.singleOrNull()?.get(BookRows.pageCount)
+
 private fun allBooks(): List<Book> {
     val authors = AuthorRows.selectAll().orderBy(AuthorRows.position)
         .groupBy({ it[AuthorRows.bookId] }, { it[AuthorRows.name] })
