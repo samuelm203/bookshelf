@@ -25,13 +25,12 @@ const wording = {
 /** The Notes and Quotes on a Book, which only the Owner sees. */
 export function NotesAndQuotes({ bookId }: { bookId: number }) {
   const session = useQuery(sessionQuery).data
-  const [openForms, setOpenForms] = useState(0)
-  // An open form stays when the session ends by itself, so nothing typed is lost. Logging out clears the session data.
-  if (!session || (!session.owner && openForms === 0)) return null
+  // Logging out clears the session data, and with it any open form.
+  if (!session) return null
   return (
     <>
-      <Section kind="notes" bookId={bookId} setOpenForms={setOpenForms} />
-      <Section kind="quotes" bookId={bookId} setOpenForms={setOpenForms} />
+      <Section kind="notes" bookId={bookId} isOwner={session.owner} />
+      <Section kind="quotes" bookId={bookId} isOwner={session.owner} />
     </>
   )
 }
@@ -45,24 +44,24 @@ export function NotesAndQuotesLoss({ bookId }: { bookId: number }) {
   return lost.length > 0 && ` So are its ${lost.join(' and ')}.`
 }
 
-/** Counts the forms that are open on the page. */
-type SetOpenForms = Dispatch<SetStateAction<number>>
+type SectionProps = { kind: BookTextKind; bookId: number; isOwner: boolean }
 
-type SectionProps = { kind: BookTextKind; bookId: number; setOpenForms: SetOpenForms }
-
-function Section({ kind, bookId, setOpenForms }: SectionProps) {
+/** When the session has ended, only open forms are left of a section, so nothing typed is lost and nothing else is shown. */
+function Section({ kind, bookId, isOwner }: SectionProps) {
   const { title, one, empty } = wording[kind]
   const texts = useBookTexts(kind, bookId)
   const [form, setForm] = useState<FormState>('initial')
+  const [openForms, setOpenForms] = useState(0)
   const heading = useRef<HTMLHeadingElement>(null)
 
+  if (!isOwner && openForms === 0) return null
   return (
     <section aria-labelledby={kind} className="mt-10 max-w-prose border-t pt-6">
       <div className="flex min-h-8 items-center justify-between gap-4">
         <h2 id={kind} ref={heading} tabIndex={-1} className="font-heading text-2xl outline-none">
           {title}
         </h2>
-        {form !== 'open' && (
+        {isOwner && form !== 'open' && (
           <Button variant="outline" autoFocus={form === 'closed'} onClick={() => setForm('open')}>
             Add {one}
           </Button>
@@ -71,7 +70,7 @@ function Section({ kind, bookId, setOpenForms }: SectionProps) {
       {form === 'open' && (
         <TextForm kind={kind} bookId={bookId} text={null} setOpenForms={setOpenForms} close={() => setForm('closed')} />
       )}
-      {texts.isError && (
+      {isOwner && texts.isError && (
         <div role="alert" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="text-destructive text-sm">
             {isUnauthorized(texts.error)
@@ -83,7 +82,7 @@ function Section({ kind, bookId, setOpenForms }: SectionProps) {
           </Button>
         </div>
       )}
-      {texts.data?.length === 0 && form !== 'open' && <p className="text-muted-foreground mt-2">{empty}</p>}
+      {isOwner && texts.data?.length === 0 && form !== 'open' && <p className="text-muted-foreground mt-2">{empty}</p>}
       {texts.data && texts.data.length > 0 && (
         <ul className="mt-6 grid gap-8">
           {texts.data.map((text) => (
@@ -92,6 +91,7 @@ function Section({ kind, bookId, setOpenForms }: SectionProps) {
               kind={kind}
               bookId={bookId}
               text={text}
+              isOwner={isOwner}
               setOpenForms={setOpenForms}
               onRemoved={() => heading.current?.focus()}
             />
@@ -105,9 +105,9 @@ function Section({ kind, bookId, setOpenForms }: SectionProps) {
 /** Once a form was closed, focus goes back to the button that opened it. */
 type FormState = 'initial' | 'open' | 'closed'
 
-type ItemProps = SectionProps & { text: BookText; onRemoved: () => void }
+type ItemProps = SectionProps & { setOpenForms: SetOpenForms; text: BookText; onRemoved: () => void }
 
-function Item({ kind, bookId, text, setOpenForms, onRemoved }: ItemProps) {
+function Item({ kind, bookId, text, isOwner, setOpenForms, onRemoved }: ItemProps) {
   const [form, setForm] = useState<FormState>('initial')
   if (form === 'open') {
     return (
@@ -116,6 +116,8 @@ function Item({ kind, bookId, text, setOpenForms, onRemoved }: ItemProps) {
       </li>
     )
   }
+
+  if (!isOwner) return null
 
   const date = formatDate(text.date)
   const origin = (
@@ -155,7 +157,10 @@ function Item({ kind, bookId, text, setOpenForms, onRemoved }: ItemProps) {
   )
 }
 
-type TextFormProps = SectionProps & { text: BookText | null; close: () => void }
+/** Counts the forms that are open in a section. */
+type SetOpenForms = Dispatch<SetStateAction<number>>
+
+type TextFormProps = { kind: BookTextKind; bookId: number; text: BookText | null; setOpenForms: SetOpenForms; close: () => void }
 
 function TextForm({ kind, bookId, text, setOpenForms, close }: TextFormProps) {
   const { one } = wording[kind]
@@ -193,6 +198,8 @@ function TextForm({ kind, bookId, text, setOpenForms, close }: TextFormProps) {
   const field = (name: keyof typeof entries) => ({
     id: `${id}-${name}`,
     value: entries[name],
+    // What is typed while saving would be lost when the form closes.
+    readOnly: mutation.isPending,
     'aria-invalid': !!fieldErrors[name],
     'aria-describedby': fieldErrors[name] ? `${id}-${name}-error` : undefined,
     onChange: (event: { target: { value: string } }) => {
@@ -252,7 +259,7 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
   )
 }
 
-function DeleteButton({ kind, bookId, text, onRemoved }: Omit<ItemProps, 'setOpenForms'>) {
+function DeleteButton({ kind, bookId, text, onRemoved }: Omit<ItemProps, 'isOwner' | 'setOpenForms'>) {
   const { one } = wording[kind]
   const [open, setOpen] = useState(false)
   const removed = useRef(false)

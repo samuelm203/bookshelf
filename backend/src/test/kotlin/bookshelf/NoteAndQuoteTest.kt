@@ -115,9 +115,7 @@ class NoteAndQuoteTest {
             val left = owner.list(book, kind).json().getValue(kind).jsonArray
             assertEquals(listOf(edited, kept), left.map { it.jsonObject.getValue("id").jsonPrimitive.content.toLong() })
             assertEquals(expected, left.first())
-            // A stale tab must not reach a different entry through a reused id.
-            owner.remove(book, kind, edited)
-            owner.remove(book, kind, kept)
+            // The highest id was deleted while others exist. A stale tab must not reach a different entry through it.
             assertNotEquals(deleted, owner.add(book, kind, entry("new")).id())
         }
     }

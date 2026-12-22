@@ -24,10 +24,11 @@ export const bookTextsQuery = (kind: BookTextKind, bookId: number) =>
 /** The Notes or Quotes of a Book, for use in what only the Owner sees. */
 export function useBookTexts(kind: BookTextKind, bookId: number) {
   const queryClient = useQueryClient()
+  const isOwner = useIsOwner()
   return useQuery({
     ...bookTextsQuery(kind, bookId),
-    // Logging out refetches what is on screen; checking here keeps it from asking for these as a Visitor.
-    enabled: () => queryClient.getQueryData(sessionQuery.queryKey)?.owner ?? false,
+    // Logging out refetches what is on screen before it renders again, so the cached session is checked as well.
+    enabled: () => isOwner && (queryClient.getQueryData(sessionQuery.queryKey)?.owner ?? false),
   })
 }
 
