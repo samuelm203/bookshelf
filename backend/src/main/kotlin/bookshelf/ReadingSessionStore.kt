@@ -78,6 +78,7 @@ class ReadingSessionStore(private val database: Database) {
         val pageCount = pageCountOf(read.bookId)
         val problems = buildMap {
             if (read.startedOn != null && date < read.startedOn) put("date", "This is before the read was started.")
+            if (read.finishedOn != null && date > read.finishedOn) put("date", "This is after the read was finished.")
             if (pageCount != null && end.page != null && end.page > pageCount) put("page", "This book has $pageCount pages.")
         }
         if (problems.isNotEmpty()) return SessionChange.Invalid(problems)
@@ -92,6 +93,14 @@ class ReadingSessionStore(private val database: Database) {
 fun firstSessionDate(readId: Long): LocalDate? =
     ReadingSessionRows.selectAll().where { ReadingSessionRows.readId eq readId }
         .orderBy(ReadingSessionRows.date to SortOrder.ASC)
+        .limit(1)
+        .singleOrNull()
+        ?.let { LocalDate.parse(it[ReadingSessionRows.date]) }
+
+/** The date of the latest session of a Read. For checks inside another store's transaction. */
+fun lastSessionDate(readId: Long): LocalDate? =
+    ReadingSessionRows.selectAll().where { ReadingSessionRows.readId eq readId }
+        .orderBy(ReadingSessionRows.date to SortOrder.DESC)
         .limit(1)
         .singleOrNull()
         ?.let { LocalDate.parse(it[ReadingSessionRows.date]) }

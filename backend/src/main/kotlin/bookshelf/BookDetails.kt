@@ -32,6 +32,20 @@ data class BookDetails(
         language = language?.trim()?.ifEmpty { null },
     )
 
+    /** These tidied details without the ones that make no sense, or null if that leaves no title. */
+    fun withoutProblems(currentYear: Int): BookDetails? {
+        val wrong = problems(currentYear).keys
+        if ("title" in wrong) return null
+        return copy(
+            authors = if ("authors" in wrong) emptyList() else authors,
+            isbn = isbn.takeUnless { "isbn" in wrong },
+            firstPublished = firstPublished.takeUnless { "firstPublished" in wrong },
+            publisher = publisher.takeUnless { "publisher" in wrong },
+            language = language.takeUnless { "language" in wrong },
+            pageCount = pageCount.takeUnless { "pageCount" in wrong },
+        )
+    }
+
     /** What is wrong with these tidied details, by field; empty if nothing is. */
     fun problems(currentYear: Int): Map<String, String> = buildMap {
         when {
@@ -55,22 +69,27 @@ data class BookDetails(
     }
 }
 
-private val isbnLabel = Regex("^[\\s\\p{Z}]*ISBN(-1[03](?=[:\\s\\p{Z}]))?:?", RegexOption.IGNORE_CASE)
-private val isbnSeparators = Regex("[\\s\\p{Z}\\p{Pd}]")
+// Next to all dashes, this drops the minus sign and the soft hyphen.
+private val isbnSeparators = Regex("[\\s\\p{Z}\\p{Pd}\\u2212\\u00AD]")
+private val isbnLabel = Regex("^ISBN:?")
+private val isbnLabelWithKind = Regex("^ISBN1[03]:?")
 private val isbn10 = Regex("[0-9]{9}[0-9X]")
 private val isbn13 = Regex("97[89][0-9]{10}")
 
 /** The 13-digit form of an ISBN-10 or ISBN-13, or null if its check digit or shape is wrong. */
 fun toIsbn13(text: String): String? {
-    val isbn = text.replace(isbnLabel, "").replace(isbnSeparators, "").uppercase()
-    return when {
-        isbn13.matches(isbn) -> isbn.takeIf { it.last() == checkDigit(it.dropLast(1)) }
-        isbn10.matches(isbn) -> {
-            val sum = isbn.withIndex().sumOf { (index, char) -> (10 - index) * if (char == 'X') 10 else char.digitToInt() }
-            if (sum % 11 == 0) "978${isbn.dropLast(1)}".let { it + checkDigit(it) } else null
-        }
-        else -> null
+    val isbn = text.replace(isbnSeparators, "").uppercase()
+    // An ISBN may itself start with 10 or 13, so these digits only count as part of the label if there is no ISBN otherwise.
+    return parseIsbn(isbn.replace(isbnLabel, "")) ?: parseIsbn(isbn.replace(isbnLabelWithKind, ""))
+}
+
+private fun parseIsbn(isbn: String): String? = when {
+    isbn13.matches(isbn) -> isbn.takeIf { it.last() == checkDigit(it.dropLast(1)) }
+    isbn10.matches(isbn) -> {
+        val sum = isbn.withIndex().sumOf { (index, char) -> (10 - index) * if (char == 'X') 10 else char.digitToInt() }
+        if (sum % 11 == 0) "978${isbn.dropLast(1)}".let { it + checkDigit(it) } else null
     }
+    else -> null
 }
 
 private fun checkDigit(first12: String): Char {

@@ -48,7 +48,7 @@ private data class ReadDates(val startedOn: String? = null, val finishedOn: Stri
     fun tidied() = ReadDates(startedOn?.trim()?.ifEmpty { null }, finishedOn?.trim()?.ifEmpty { null })
 
     /** What is wrong with these tidied dates, by field; empty if nothing is. */
-    fun problems(required: String, clock: Clock): Map<String, String> = buildMap {
+    fun problems(required: String?, clock: Clock): Map<String, String> = buildMap {
         for ((field, text) in mapOf("startedOn" to startedOn, "finishedOn" to finishedOn)) {
             if (text != null || field == required) dateProblem(text, clock)?.let { put(field, it) }
         }
@@ -83,10 +83,18 @@ fun Route.reads(books: BookStore, reads: ReadStore, clock: Clock) {
         }
     }
 
+    post("/books/{id}/past-reads") {
+        val dates = call.receiveDates(required = "finishedOn", clock) ?: return@post
+        call.respondToChange(HttpStatusCode.Created) {
+            reads.record(it, dates.startedOn?.let(LocalDate::parse), LocalDate.parse(dates.finishedOn))
+        }
+    }
+
     route("/reads/{id}") {
         put {
-            val dates = call.receiveDates(required = "startedOn", clock) ?: return@put
-            call.respondToChange { reads.correct(it, LocalDate.parse(dates.startedOn), dates.finishedOn?.let(LocalDate::parse)) }
+            // Whether a start date is needed depends on the Read.
+            val dates = call.receiveDates(required = null, clock) ?: return@put
+            call.respondToChange { reads.correct(it, dates.startedOn?.let(LocalDate::parse), dates.finishedOn?.let(LocalDate::parse)) }
         }
 
         post("/pause") { call.respondToChange { reads.setPaused(it, true) } }
@@ -108,7 +116,7 @@ fun Route.reads(books: BookStore, reads: ReadStore, clock: Clock) {
 private fun ApplicationCall.id(): Long? = parameters["id"]?.toLongOrNull()
 
 /** Reads valid dates, or answers the request with what is wrong and returns null. */
-private suspend fun ApplicationCall.receiveDates(required: String, clock: Clock): ReadDates? {
+private suspend fun ApplicationCall.receiveDates(required: String?, clock: Clock): ReadDates? {
     val dates = receive<ReadDates>().tidied()
     val problems = dates.problems(required, clock)
     if (problems.isEmpty()) return dates

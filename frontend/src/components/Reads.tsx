@@ -18,8 +18,10 @@ import {
   ApiError,
   correctRead,
   deleteRead,
+  type FieldErrors,
   finishRead,
   pauseRead,
+  recordPastRead,
   resumeRead,
   startRead,
   type Read,
@@ -30,7 +32,7 @@ import { bookQuery, readsQuery, shelfQuery, useIsOwner } from '@/lib/queries'
 
 /** What the Owner is asked about in the dialog. */
 type Task = DatesTask | { kind: 'delete'; read: Read }
-type DatesTask = { kind: 'start' } | { kind: 'finish' | 'correct'; read: Read }
+type DatesTask = { kind: 'start' } | { kind: 'record' } | { kind: 'finish' | 'correct'; read: Read }
 
 /** One request of the Owner. It stays after closing, so the dialog keeps its content while it fades out. */
 type Dialog = { request: number; task: Task; open: boolean }
@@ -85,8 +87,15 @@ export function Reads({ bookId }: { bookId: number }) {
         <h2 id="reads" ref={heading} tabIndex={-1} className="font-heading text-2xl outline-none">
           Reads
         </h2>
-        {isOwner && list.every((read) => read.status === 'finished') && (
-          <Button onClick={() => ask({ kind: 'start' })}>{list.length > 0 ? 'Read again' : 'Start reading'}</Button>
+        {isOwner && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => ask({ kind: 'record' })}>
+              Add past read
+            </Button>
+            {list.every((read) => read.status === 'finished') && (
+              <Button onClick={() => ask({ kind: 'start' })}>{list.length > 0 ? 'Read again' : 'Start reading'}</Button>
+            )}
+          </div>
         )}
       </div>
       {list.length === 0 ? (
@@ -179,40 +188,54 @@ function Controls({ bookId, read, ask, askForDates }: ControlsProps) {
   )
 }
 
-const titles = { start: 'Start reading', finish: 'Finish this read', correct: 'Edit dates' }
+const titles = { start: 'Start reading', record: 'Add a past read', finish: 'Finish this read', correct: 'Edit dates' }
 const descriptions = {
   start: 'When did you start this book?',
+  record: 'For a book you read before. The start date is optional.',
   finish: 'When did you finish this book?',
   correct: 'Correct when you read this book.',
 }
 
+const submitLabels = { start: 'Start', record: 'Add read', finish: 'Finish', correct: 'Save dates' }
+
 function DatesForm({ bookId, task, close }: { bookId: number; task: DatesTask; close: () => void }) {
-  const read = task.kind === 'start' ? null : task.read
-  const [dates, setDates] = useState<ReadDates>(() => ({
-    startedOn: read ? read.startedOn : today(),
-    finishedOn: task.kind === 'finish' ? today() : (read?.finishedOn ?? null),
-  }))
+  const read = 'read' in task ? task.read : null
+  const [dates, setDates] = useState<ReadDates>(() => {
+    if (task.kind === 'record') return { startedOn: '', finishedOn: '' }
+    return {
+      startedOn: read ? read.startedOn : today(),
+      finishedOn: task.kind === 'finish' ? today() : (read?.finishedOn ?? null),
+    }
+  })
+  const [incomplete, setIncomplete] = useState<FieldErrors>({})
+  // A past read may lack its start date, both when it is recorded and when it is corrected.
+  const startOptional = task.kind === 'record' || (task.kind === 'correct' && task.read.startedOn === null)
   const mutation = useReadMutation(
     bookId,
     () => {
       if (task.kind === 'start') return startRead(bookId, dates.startedOn ?? '')
+      if (task.kind === 'record') return recordPastRead(bookId, dates)
       if (task.kind === 'finish') return finishRead(task.read.id, dates.finishedOn ?? '')
       return correctRead(task.read.id, dates)
     },
     close,
   )
-  const errors = mutation.error instanceof ApiError ? mutation.error.fieldErrors : {}
+  const errors = { ...(mutation.error instanceof ApiError ? mutation.error.fieldErrors : {}), ...incomplete }
   const showsStart = task.kind !== 'finish'
   // The error covers a Read that was finished elsewhere after the form was opened.
   const showsFinish = dates.finishedOn !== null || !!errors.finishedOn
 
-  function submit(event: FormEvent) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    mutation.mutate()
+    // A half-typed date looks empty, which would silently save a read without its optional start date.
+    const start = event.currentTarget.elements.namedItem('startedOn') as HTMLInputElement | null
+    if (start?.validity.badInput) setIncomplete({ startedOn: 'Enter a complete date, or leave it empty.' })
+    else mutation.mutate()
   }
 
   function change(changes: Partial<ReadDates>) {
     setDates({ ...dates, ...changes })
+    setIncomplete({})
     if (!mutation.isPending) mutation.reset()
   }
 
@@ -225,7 +248,8 @@ function DatesForm({ bookId, task, close }: { bookId: number; task: DatesTask; c
       {showsStart && (
         <DateField
           id="startedOn"
-          label="Started on"
+          label={startOptional ? 'Started on (optional)' : 'Started on'}
+          optional={startOptional}
           value={dates.startedOn}
           error={errors.startedOn}
           onChange={(startedOn) => change({ startedOn })}
@@ -244,23 +268,31 @@ function DatesForm({ bookId, task, close }: { bookId: number; task: DatesTask; c
       <AlertDialogFooter>
         <AlertDialogCancel>Cancel</AlertDialogCancel>
         <Button type="submit" disabled={mutation.isPending}>
-          {task.kind === 'start' ? 'Start' : task.kind === 'finish' ? 'Finish' : 'Save dates'}
+          {submitLabels[task.kind]}
         </Button>
       </AlertDialogFooter>
     </form>
   )
 }
 
-type DateFieldProps = { id: string; label: string; value: string | null; error?: string; onChange: (value: string) => void }
+type DateFieldProps = {
+  id: string
+  label: string
+  value: string | null
+  error?: string
+  optional?: boolean
+  onChange: (value: string) => void
+}
 
-function DateField({ id, label, value, error, onChange }: DateFieldProps) {
+function DateField({ id, label, value, error, optional, onChange }: DateFieldProps) {
   return (
     <div className="grid gap-2">
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
+        name={id}
         type="date"
-        required
+        required={!optional}
         max={today()}
         value={value ?? ''}
         onChange={(event) => onChange(event.target.value)}

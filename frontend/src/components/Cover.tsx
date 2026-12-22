@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { cn } from 'cn'
+import { coverUrl } from '@/lib/api'
 
 const colors = ['bg-[#6b2d2a]', 'bg-[#3f4f43]', 'bg-[#34465a]', 'bg-[#7a5a2b]', 'bg-[#55405c]', 'bg-[#4a4540]']
 
@@ -8,8 +10,30 @@ function titleSize(title: string) {
   return Math.min(12, Math.max(6, 130 / longestWord))
 }
 
-/** Typographic cover. Its color depends only on the Book, so it never changes. */
-export function Cover({ id, title, authors, className }: { id: number; title: string; authors: string[]; className?: string }) {
+type CoverProps = { id: number; title: string; authors: string[]; hasCover: boolean; className?: string }
+
+/** The Book's own cover, or a typographic one. It is hidden from screen readers, because the title always stands next to it. */
+export function Cover({ hasCover, ...book }: CoverProps) {
+  const [isBroken, setIsBroken] = useState(false)
+  if (!hasCover || isBroken) return <TypographicCover {...book} />
+  return (
+    <img
+      src={coverUrl(book.id)}
+      alt=""
+      loading="lazy"
+      onError={() => setIsBroken(true)}
+      className={cn(
+        'bg-muted aspect-2/3 rounded-r-sm rounded-l-[2px] object-cover shadow-md shadow-foreground/20',
+        // An image is only as wide as its file unless told otherwise.
+        'w-full',
+        book.className,
+      )}
+    />
+  )
+}
+
+/** Its color depends only on the Book, so it never changes. */
+function TypographicCover({ id, title, authors, className }: Omit<CoverProps, 'hasCover'>) {
   return (
     <div
       aria-hidden

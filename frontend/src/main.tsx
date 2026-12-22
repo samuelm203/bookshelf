@@ -12,7 +12,8 @@ import { ShelfPage } from '@/pages/ShelfPage'
 const queryClient = new QueryClient({
   defaultOptions: {
     // Being offline should show an error rather than wait silently.
-    queries: { retry: 1, networkMode: 'always' },
+    // That mode turns off reloading once the connection is back, so ask for it.
+    queries: { retry: 1, networkMode: 'always', refetchOnReconnect: true },
     mutations: { networkMode: 'always' },
   },
 })

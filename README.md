@@ -65,6 +65,7 @@ cd frontend && npm run lint && npm run build
 | `BOOKSHELF_SECURE_COOKIE` | `true` | Set to `false` only for local use without HTTPS |
 | `BOOKSHELF_CLIENT_IP_HEADER` | none | Header in which your proxy passes on the client's address, used to limit login attempts |
 | `BOOKSHELF_FRONTEND` | none, in the container `/app/frontend` | Directory of the built frontend |
+| `BOOKSHELF_GOOGLE_BOOKS_KEY` | none | API key for Google Books, asked when Open Library finds nothing or fails; without it, only Open Library is searched |
 | `PORT` | `8080` | Port to listen on |
 
 Behind a proxy, set `BOOKSHELF_CLIENT_IP_HEADER`. Otherwise all visitors share the proxy's address, and anyone's failed logins can lock you out for 15 minutes. Only name a header that the proxy always sets itself; on Railway that is `X-Real-IP`.

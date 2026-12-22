@@ -24,6 +24,8 @@ import kotlin.test.assertNotEquals
 
 /** The Owner's view of the API. */
 class Owner(private val client: HttpClient, private val session: String) {
+    suspend fun get(path: String): HttpResponse = client.get(path) { json(null) }
+    suspend fun removeCover(id: Long): HttpResponse = client.delete("/api/books/$id/cover") { json(null) }
     suspend fun add(book: String, query: String = ""): HttpResponse = client.post("/api/books$query") { json(book) }
     suspend fun edit(id: Long, book: String, query: String = ""): HttpResponse = client.put("/api/books/$id$query") { json(book) }
     suspend fun remove(id: Long): HttpResponse = client.delete("/api/books/$id") { json(null) }
@@ -53,7 +55,7 @@ class BookTest {
         assertEquals(
             Json.parseToJsonElement(
                 """{"id":${added.id()},"title":"Good Omens","authors":["Terry Pratchett","Neil Gaiman"],"isbn":"9780306406157",
-                   "firstPublished":1990,"publisher":"Gollancz","language":"en","pageCount":288,"status":"want-to-read"}""",
+                   "firstPublished":1990,"publisher":"Gollancz","language":"en","pageCount":288,"status":"want-to-read","hasCover":false}""",
             ),
             client.get("/api/books/${added.id()}").json(),
         )
@@ -64,7 +66,7 @@ class BookTest {
         val id = client.owner().add("""{"title":"Dune","authors":["Frank Herbert"]}""").id()
 
         assertEquals(
-            """{"books":[{"id":$id,"title":"Dune","authors":["Frank Herbert"],"status":"want-to-read"}]}""",
+            """{"books":[{"id":$id,"title":"Dune","authors":["Frank Herbert"],"status":"want-to-read","hasCover":false}]}""",
             client.get("/api/shelf").bodyAsText(),
         )
     }
@@ -146,6 +148,20 @@ class BookTest {
     }
 
     @Test
+    fun `an ISBN that starts like a label is read in full`() = bookshelfTest {
+        val owner = client.owner()
+
+        for ((typed, isbn) in mapOf(
+            "ISBN 1338878921" to "9781338878929",
+            "ISBN 10 1338878921" to "9781338878929",
+            "ISBN1000000001" to "9781000000009",
+        )) {
+            val added = owner.add("""{"title":"$typed","isbn":"$typed"}""", "?allowDuplicate=true")
+            assertEquals(isbn, added.json().getValue("isbn").jsonPrimitive.content, typed)
+        }
+    }
+
+    @Test
     fun `unusual but valid details are accepted`() = bookshelfTest {
         val owner = client.owner()
 
@@ -156,7 +172,13 @@ class BookTest {
             """{"title":"ISBN with hyphens","isbn":"978-3-16-148410-0"}""",
             """{"title":"ISBN as printed","isbn":"ISBN 978-0-14-143951-8"}""",
             """{"title":"ISBN with its kind","isbn":"ISBN-13: 978\u00a00\u00a014\u00a0143958\u00a07"}""",
+            """{"title":"ISBN with its kind, joined","isbn":"ISBN13: 9780141439587"}""",
+            """{"title":"ISBN with its kind, spaced","isbn":"isbn 13: 978-0-14-143958-7"}""",
+            """{"title":"ISBN with its kind, no colon","isbn":"ISBN 10 0-306-40615-2"}""",
+            """{"title":"ISBN with a spaced colon","isbn":"ISBN : 9780141439587"}""",
+            """{"title":"ISBN with a typographic hyphen","isbn":"ISBN\u201110: 0\u2011306\u201140615\u20112"}""",
+            """{"title":"ISBN with an en dash","isbn":"ISBN\u201313 978\u20130\u201314\u2013143958\u20137"}""",
             """{"title":"Blank fields","isbn":" ","publisher":"","language":""}""",
-        )) assertEquals(HttpStatusCode.Created, owner.add(book).status, book)
+        )) assertEquals(HttpStatusCode.Created, owner.add(book, "?allowDuplicate=true").status, book)
     }
 }

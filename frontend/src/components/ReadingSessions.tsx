@@ -51,9 +51,11 @@ export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }
     setForm(next)
   }
 
+  const opened = form
   function close() {
     returnFocus.current = true
-    setForm(null)
+    // A save that answers late must not close a form that was opened since.
+    setForm((current) => (current === opened ? null : current))
   }
 
   /** Starts from what the server has now, because the session may have been corrected elsewhere. */
@@ -129,6 +131,8 @@ export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }
                     size="sm"
                     variant="outline"
                     aria-label={`Edit reading session from ${formatDate(session.date)}`}
+                    // One form at a time, so that nothing typed is thrown away.
+                    disabled={form !== null}
                     onClick={() => !edit.isPending && edit.mutate(session.id)}
                   >
                     Edit
@@ -253,7 +257,7 @@ function SessionForm({ bookId, read, session, unit, close }: SessionFormProps) {
           required
           autoFocus
           min={read.startedOn ?? undefined}
-          max={today()}
+          max={read.finishedOn ?? today()}
           value={entries.date}
           readOnly={mutation.isPending}
           onChange={(event) => change({ date: event.target.value })}

@@ -65,20 +65,37 @@ class ReadStore(private val database: Database) {
         ReadChange.Done(Read(id, bookId, startedOn))
     }
 
+    /** Records a Read from before, which is finished and so does not get in the way of an open one. */
+    suspend fun record(bookId: Long, startedOn: LocalDate?, finishedOn: LocalDate): ReadChange = database.query {
+        if (!bookExists(bookId)) return@query ReadChange.NotFound
+        val read = Read(0, bookId, startedOn, finishedOn)
+        read.ifInOrder().takeIf { it !is ReadChange.Done }
+            ?: ReadChange.Done(read.copy(id = ReadRows.insert { it.set(read) }[ReadRows.id]))
+    }
+
     suspend fun setPaused(id: Long, paused: Boolean): ReadChange =
         change(id) { if (it.isOpen) ReadChange.Done(it.copy(paused = paused)) else ReadChange.Conflict }
 
     suspend fun finish(id: Long, finishedOn: LocalDate): ReadChange =
-        change(id) { if (it.isOpen) it.copy(finishedOn = finishedOn, paused = false).ifInOrder() else ReadChange.Conflict }
+        change(id) {
+            when {
+                !it.isOpen -> ReadChange.Conflict
+                lastSessionDate(id)?.let { last -> finishedOn < last } == true -> sessionAfter
+                else -> it.copy(finishedOn = finishedOn, paused = false).ifInOrder()
+            }
+        }
 
     /** Corrects the dates of a Read, but neither finishes nor reopens it. */
-    suspend fun correct(id: Long, startedOn: LocalDate, finishedOn: LocalDate?): ReadChange = change(id) {
+    suspend fun correct(id: Long, startedOn: LocalDate?, finishedOn: LocalDate?): ReadChange = change(id) {
         when {
+            // Only a Read recorded without a start may stay without one.
+            startedOn == null && it.startedOn != null -> ReadChange.Invalid(mapOf("startedOn" to "Enter a date."))
             it.isOpen && finishedOn != null -> ReadChange.Conflict
             !it.isOpen && finishedOn == null ->
                 ReadChange.Invalid(mapOf("finishedOn" to "This read is finished, so it needs a finish date."))
-            firstSessionDate(id)?.let { first -> startedOn > first } == true ->
+            startedOn != null && firstSessionDate(id)?.let { first -> startedOn > first } == true ->
                 ReadChange.Invalid(mapOf("startedOn" to "There is a reading session before this date."))
+            finishedOn != null && lastSessionDate(id)?.let { last -> finishedOn < last } == true -> sessionAfter
             else -> it.copy(startedOn = startedOn, finishedOn = finishedOn).ifInOrder()
         }
     }
@@ -94,6 +111,8 @@ class ReadStore(private val database: Database) {
         }
     }
 }
+
+private val sessionAfter = ReadChange.Invalid(mapOf("finishedOn" to "There is a reading session after this date."))
 
 private fun Read.ifInOrder(): ReadChange =
     if (startedOn != null && finishedOn != null && finishedOn < startedOn) {

@@ -134,7 +134,7 @@ class ReadingSessionTest {
 
         // The page count is corrected to less than what was entered.
         api.send(HttpMethod.Put, "books/$book", """{"title":"Dune","pageCount":200}""")
-        assertEquals("2025-03-03 400/null>400/100 +1", api.sessions(read).first())
+        assertEquals(listOf("2025-03-03 400/null>200/100 +0", "2025-03-02 399/null>200/100 +200"), api.sessions(read))
     }
 
     @Test
@@ -205,6 +205,21 @@ class ReadingSessionTest {
             assertEquals(HttpStatusCode.Created, api.add(read, body).status, body)
         }
         assertEquals(HttpStatusCode.Created, api.add(unknownLength, page("2025-03-02", 5000)).status)
+    }
+
+    @Test
+    fun `no session is dated after the Read was finished`() = bookshelfTest {
+        val api = client.ownerApi()
+        val read = api.read(api.book("Dune"))
+        val session = api.add(read, page("2025-03-10", 10)).id()
+
+        val early = api.send(HttpMethod.Post, "reads/$read/finish", """{"finishedOn":"2025-03-09"}""")
+        assertEquals(setOf("finishedOn"), early.errorFields())
+        assertEquals(HttpStatusCode.OK, api.send(HttpMethod.Post, "reads/$read/finish", """{"finishedOn":"2025-03-10"}""").status)
+
+        val moved = api.send(HttpMethod.Put, "reads/$read", """{"startedOn":"2025-03-01","finishedOn":"2025-03-09"}""")
+        assertEquals(setOf("finishedOn"), moved.errorFields())
+        assertEquals(setOf("date"), api.edit(read, session, page("2025-03-11", 10)).errorFields())
     }
 
     @Test
