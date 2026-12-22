@@ -3,8 +3,9 @@ name: bookshelf
 
 services:
   app:
+    # Downloaded by the scripts, which give it this name.
     image: bookshelf:current
-    build: ..
+    pull_policy: never
     restart: unless-stopped
     environment:
       BOOKSHELF_PASSWORD_HASH: ${BOOKSHELF_PASSWORD_HASH:?Run set-password.sh first}

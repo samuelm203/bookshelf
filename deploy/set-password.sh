@@ -8,7 +8,7 @@ read -rsp "Repeat it: " repeated </dev/tty; echo
 [[ -n $password ]] || { echo "The password must not be empty." >&2; exit 1; }
 [[ $password == "$repeated" ]] || { echo "The two entries differ." >&2; exit 1; }
 
-docker image inspect bookshelf:current >/dev/null 2>&1 || docker build -t bookshelf:current "$REPO_DIR"
+docker image inspect bookshelf:current >/dev/null 2>&1 || fetch_image latest
 hash=$(printf '%s\n' "$password" | docker run --rm -i bookshelf:current hash-password | grep '^\$argon2id\$')
 
 # Single quotes keep Compose from reading the $ signs in the hash as variables.

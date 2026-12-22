@@ -9,9 +9,9 @@ domain=${1:-}
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q docker.io docker-compose-v2 docker-buildx git sqlite3 curl
+apt-get install -y -q docker.io docker-compose-v2 git sqlite3 curl
 
-# Building needs more memory than the smallest servers have.
+# The smallest servers have only 1 GB of memory, which is tight for the app and an update at once.
 if (($(awk '/MemTotal/ {print $2}' /proc/meminfo) < 3000000)) && [[ ! -f /swapfile ]]; then
   fallocate -l 3G /swapfile
   chmod 600 /swapfile
@@ -33,9 +33,10 @@ cp "$REPO_DIR"/deploy/bookshelf-nightly.{service,timer} /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now bookshelf-nightly.timer
 
-docker build -t bookshelf:current "$REPO_DIR"
+commit=$(git -C "$REPO_DIR" rev-parse HEAD)
+fetch_image "$commit" || { echo "GitHub is still building $commit. Try again in a few minutes." >&2; exit 1; }
 grep -q '^BOOKSHELF_PASSWORD_HASH=' "$SETTINGS" || "$REPO_DIR/deploy/set-password.sh"
 compose up -d
 wait_until_healthy
-git -C "$REPO_DIR" rev-parse HEAD >"$DATA_DIR/.deployed"
+echo "$commit" >"$DATA_DIR/.deployed"
 echo "Bookshelf is running at https://$domain"
