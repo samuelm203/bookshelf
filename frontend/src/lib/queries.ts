@@ -7,6 +7,7 @@ import {
   getReads,
   getSession,
   getShelf,
+  getStatistics,
   searchCatalogues,
   type BookTextKind,
 } from '@/lib/api'
@@ -74,6 +75,14 @@ export const readingSessionsQuery = (bookId: number, readId: number) =>
     gcTime: 0,
     retry: (failures, error) => failures < 1 && !(error instanceof ApiError && error.status < 500),
   })
+
+export const statisticsQuery = queryOptions({
+  queryKey: ['statistics'],
+  queryFn: getStatistics,
+  // Follows from reads and sessions, so it is loaded anew each time.
+  gcTime: 0,
+  retry: (failures, error) => failures < 1 && !(error instanceof ApiError && error.status < 500),
+})
 
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404
 
