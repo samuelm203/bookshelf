@@ -24,6 +24,7 @@ import {
   pauseRead,
   rateRead,
   recordPastRead,
+  reopenRead,
   resumeRead,
   startRead,
   type Read,
@@ -114,7 +115,16 @@ export function Reads({ bookId }: { bookId: number }) {
                 ) : (
                   read.rating && <Stars rating={read.rating} className="mt-1" />
                 ))}
-              {isOwner && <Controls bookId={bookId} read={read} ask={ask} askForDates={askForDates} />}
+              {isOwner && (
+                <Controls
+                  bookId={bookId}
+                  read={read}
+                  // Only one Read can be open, and an open one needs its start date.
+                  canReopen={read.startedOn !== null && list.every((other) => other.status === 'finished')}
+                  ask={ask}
+                  askForDates={askForDates}
+                />
+              )}
               {isOwner && <ReadingSessions bookId={bookId} read={read} />}
             </li>
           ))}
@@ -186,11 +196,18 @@ function ReadRating({ bookId, read }: { bookId: number; read: Read }) {
   )
 }
 
-type ControlsProps = { bookId: number; read: Read; ask: (task: Task) => void; askForDates: (readId: number) => Promise<void> }
+type ControlsProps = {
+  bookId: number
+  read: Read
+  canReopen: boolean
+  ask: (task: Task) => void
+  askForDates: (readId: number) => Promise<void>
+}
 
-function Controls({ bookId, read, ask, askForDates }: ControlsProps) {
+function Controls({ bookId, read, canReopen, ask, askForDates }: ControlsProps) {
   const paused = read.status === 'paused'
   const toggle = useReadMutation(bookId, () => (paused ? resumeRead(read.id) : pauseRead(read.id)))
+  const reopening = useReadMutation(bookId, () => reopenRead(read.id))
   const editing = useMutation({ mutationFn: () => askForDates(read.id) })
 
   return (
@@ -207,6 +224,11 @@ function Controls({ bookId, read, ask, askForDates }: ControlsProps) {
             </Button>
           </>
         )}
+        {canReopen && (
+          <Button size="sm" variant="outline" onClick={() => !reopening.isPending && reopening.mutate()}>
+            Reopen
+          </Button>
+        )}
         <Button size="sm" variant="outline" onClick={() => !editing.isPending && editing.mutate()}>
           Edit dates
         </Button>
@@ -220,6 +242,7 @@ function Controls({ bookId, read, ask, askForDates }: ControlsProps) {
         </p>
       )}
       {toggle.isError && <ErrorMessage error={toggle.error} className="mt-2" />}
+      {reopening.isError && <ErrorMessage error={reopening.error} className="mt-2" />}
     </>
   )
 }

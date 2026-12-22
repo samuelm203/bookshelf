@@ -148,6 +148,10 @@ export async function pauseRead(id: number): Promise<void> {
   await request(`/reads/${id}/pause`, { method: 'POST' })
 }
 
+export async function reopenRead(id: number): Promise<void> {
+  await request(`/reads/${id}/reopen`, { method: 'POST' })
+}
+
 export async function resumeRead(id: number): Promise<void> {
   await request(`/reads/${id}/resume`, { method: 'POST' })
 }
