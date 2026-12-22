@@ -1,6 +1,6 @@
 export type Status = 'want-to-read'
 
-export type ShelfBook = { id: number; title: string; authors: string[]; status: Status }
+export type ShelfBook = { id: number; title: string; authors: string[]; status: Status; hasCover: boolean }
 
 export type BookDetails = {
   title: string
@@ -12,7 +12,18 @@ export type BookDetails = {
   pageCount: number | null
 }
 
-export type Book = BookDetails & { id: number; status: Status }
+export type Book = BookDetails & { id: number; status: Status; hasCover: boolean }
+
+/** A Book as a catalogue describes it. The cover is a name the server knows, not an address. */
+export type CatalogueBook = { details: BookDetails; cover: string | null }
+
+export type CatalogueResults = {
+  results: CatalogueBook[]
+  /** Name of the catalogue the results are from. */
+  source: string | null
+  /** Whether a catalogue failed, so that there may be more to find. */
+  incomplete: boolean
+}
 
 export type Duplicate = { id: number; title: string; authors: string[] }
 
@@ -61,14 +72,39 @@ export const getSession = async (): Promise<{ owner: boolean }> => (await reques
 
 export const getBook = async (id: string): Promise<Book> => (await request(`/books/${encodeURIComponent(id)}`)).json()
 
+type SaveOptions = {
+  allowDuplicate: boolean
+  /** Cover from a catalogue for a new Book. */
+  cover: string | null
+}
+
 /** Adds a Book, or replaces the details of the one with the given id. */
-export async function saveBook(id: number | null, details: BookDetails, allowDuplicate: boolean): Promise<Book> {
-  const query = allowDuplicate ? '?allowDuplicate=true' : ''
+export async function saveBook(id: number | null, details: BookDetails, { allowDuplicate, cover }: SaveOptions): Promise<Book> {
+  const query = new URLSearchParams()
+  if (allowDuplicate) query.set('allowDuplicate', 'true')
+  if (cover) query.set('cover', cover)
   const response =
     id === null
-      ? await request(`/books${query}`, withJson('POST', details))
-      : await request(`/books/${id}${query}`, withJson('PUT', details))
+      ? await request(`/books?${query}`, withJson('POST', details))
+      : await request(`/books/${id}?${query}`, withJson('PUT', details))
   return response.json()
+}
+
+export async function searchCatalogues(text: string, signal: AbortSignal): Promise<CatalogueResults> {
+  return (await request(`/catalogue/search?${new URLSearchParams({ q: text })}`, { signal })).json()
+}
+
+export const catalogueCoverUrl = (cover: string) => `/api/catalogue/covers/${encodeURIComponent(cover)}`
+
+export const coverUrl = (bookId: number) => `/api/books/${bookId}/cover`
+
+export async function removeCover(bookId: number): Promise<void> {
+  try {
+    await request(`/books/${bookId}/cover`, { method: 'DELETE' })
+  } catch (error) {
+    // It was already removed elsewhere, which is what we want.
+    if (!(error instanceof ApiError && error.status === 404)) throw error
+  }
 }
 
 export async function removeBook(id: number): Promise<void> {

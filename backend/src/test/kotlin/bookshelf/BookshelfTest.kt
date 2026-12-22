@@ -1,5 +1,6 @@
 package bookshelf
 
+import io.ktor.client.engine.mock.MockEngine
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import java.nio.file.Files
@@ -28,13 +29,14 @@ fun testConfig(directory: Path) = Config(
 /** Runs the real app against a temporary SQLite database. */
 fun bookshelfTest(
     clock: Clock = TestClock(),
+    catalogues: Catalogues = Catalogues(MockEngine { error("This test has no catalogues.") }, googleKey = null),
     configure: Config.(Path) -> Config = { this },
     block: suspend ApplicationTestBuilder.() -> Unit,
 ) {
     val directory = Files.createTempDirectory("bookshelf")
     try {
         testApplication {
-            application { bookshelf(testConfig(directory).configure(directory), clock) }
+            application { bookshelf(testConfig(directory).configure(directory), clock, catalogues) }
             block()
         }
     } finally {

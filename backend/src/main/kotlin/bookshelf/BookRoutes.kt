@@ -24,7 +24,7 @@ private enum class Status {
 private data class ShelfResponse(val books: List<ShelfBook>)
 
 @Serializable
-private data class ShelfBook(val id: Long, val title: String, val authors: List<String>, val status: Status)
+private data class ShelfBook(val id: Long, val title: String, val authors: List<String>, val status: Status, val hasCover: Boolean)
 
 @Serializable
 private data class BookResponse(
@@ -37,6 +37,7 @@ private data class BookResponse(
     val language: String?,
     val pageCount: Int?,
     val status: Status,
+    val hasCover: Boolean,
 )
 
 @Serializable
@@ -48,26 +49,31 @@ private data class DuplicatesResponse(val duplicates: List<Duplicate>)
 @Serializable
 private data class Duplicate(val id: Long, val title: String, val authors: List<String>)
 
-fun Route.books(store: BookStore, clock: Clock) {
+fun Route.books(store: BookStore, covers: CoverStore, catalogues: Catalogues, clock: Clock) {
     get("/shelf") {
-        call.respond(ShelfResponse(store.all().map { ShelfBook(it.id, it.details.title, it.details.authors, it.status()) }))
+        val covered = covers.bookIds()
+        call.respond(ShelfResponse(store.all().map { ShelfBook(it.id, it.details.title, it.details.authors, it.status(), it.id in covered) }))
     }
 
     post("/books") {
         val details = call.receiveDetails(clock) ?: return@post
-        call.respondSaved(store.add(details, call.allowsDuplicate()), HttpStatusCode.Created)
+        val result = store.add(details, call.allowsDuplicate())
+        // The Book is saved by now, so a cover that cannot be fetched does not get in its way.
+        val hasCover = result is SaveResult.Saved &&
+            call.request.queryParameters["cover"]?.let { catalogues.cover(it) }?.let { covers.save(result.book.id, it) } ?: false
+        call.respondSaved(result, HttpStatusCode.Created, hasCover)
     }
 
     route("/books/{id}") {
         get {
             val book = call.bookId()?.let { store.find(it) } ?: return@get call.respond(HttpStatusCode.NotFound)
-            call.respond(book.toResponse())
+            call.respond(book.toResponse(covers.has(book.id)))
         }
 
         put {
             val id = call.bookId()?.let { store.find(it) }?.id ?: return@put call.respond(HttpStatusCode.NotFound)
             val details = call.receiveDetails(clock) ?: return@put
-            call.respondSaved(store.edit(id, details, call.allowsDuplicate()), HttpStatusCode.OK)
+            call.respondSaved(store.edit(id, details, call.allowsDuplicate()), HttpStatusCode.OK, covers.has(id))
         }
 
         delete {
@@ -77,7 +83,7 @@ fun Route.books(store: BookStore, clock: Clock) {
     }
 }
 
-private fun ApplicationCall.bookId(): Long? = parameters["id"]?.toLongOrNull()
+fun ApplicationCall.bookId(): Long? = parameters["id"]?.toLongOrNull()
 
 /** Reads valid details, or answers the request with what is wrong and returns null. */
 private suspend fun ApplicationCall.receiveDetails(clock: Clock): BookDetails? {
@@ -91,8 +97,8 @@ private suspend fun ApplicationCall.receiveDetails(clock: Clock): BookDetails? {
 /** Whether the Owner has seen the warning about duplicates and wants to save anyway. */
 private fun ApplicationCall.allowsDuplicate() = request.queryParameters["allowDuplicate"] == "true"
 
-private suspend fun ApplicationCall.respondSaved(result: SaveResult, status: HttpStatusCode) = when (result) {
-    is SaveResult.Saved -> respond(status, result.book.toResponse())
+private suspend fun ApplicationCall.respondSaved(result: SaveResult, status: HttpStatusCode, hasCover: Boolean) = when (result) {
+    is SaveResult.Saved -> respond(status, result.book.toResponse(hasCover))
     is SaveResult.Duplicates ->
         respond(HttpStatusCode.Conflict, DuplicatesResponse(result.books.map { Duplicate(it.id, it.details.title, it.details.authors) }))
     SaveResult.NotFound -> respond(HttpStatusCode.NotFound)
@@ -101,6 +107,6 @@ private suspend fun ApplicationCall.respondSaved(result: SaveResult, status: Htt
 /** Derived rather than stored: a Book without a Read is one the Owner wants to read. */
 private fun Book.status() = Status.WANT_TO_READ
 
-private fun Book.toResponse() = with(details) {
-    BookResponse(id, title, authors, isbn, firstPublished, publisher, language, pageCount, status())
+private fun Book.toResponse(hasCover: Boolean) = with(details) {
+    BookResponse(id, title, authors, isbn, firstPublished, publisher, language, pageCount, status(), hasCover)
 }

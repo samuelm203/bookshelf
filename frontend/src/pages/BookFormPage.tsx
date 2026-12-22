@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { CatalogueSearch } from '@/components/CatalogueSearch'
 import { Notice, Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
-import { ApiError, saveBook, type Book, type BookDetails, type Duplicate } from '@/lib/api'
+import { ApiError, catalogueCoverUrl, saveBook, type Book, type BookDetails, type CatalogueBook, type Duplicate } from '@/lib/api'
 import { commonLanguages, otherLanguages } from '@/lib/languages'
 import { bookQuery, editedBookQuery, sessionQuery, shelfQuery } from '@/lib/queries'
 import { BookNotice } from '@/pages/BookPage'
@@ -17,8 +18,24 @@ const latestYear = new Date().getFullYear() + 1
 export function AddBookPage() {
   return (
     <OwnerPage>
-      <BookForm book={null} />
+      <AddBook />
     </OwnerPage>
+  )
+}
+
+function AddBook() {
+  // Each choice starts the form anew.
+  const [choice, setChoice] = useState<{ number: number; book: CatalogueBook | null }>({ number: 0, book: null })
+  return (
+    <div className="w-full max-w-xl">
+      <h1 className="font-heading text-4xl">Add a book</h1>
+      <CatalogueSearch onChoose={(book) => setChoice({ number: choice.number + 1, book })} />
+      <h2 className="font-heading mt-10 border-t pt-8 text-2xl">Details</h2>
+      <p className="text-muted-foreground mt-1">
+        {choice.book ? 'Check them against your copy, above all the pages.' : 'Fill them in by searching above, or by hand.'}
+      </p>
+      <BookForm key={choice.number} book={null} found={choice.book} />
+    </div>
   )
 }
 
@@ -28,7 +45,10 @@ export function EditBookPage() {
   return (
     <OwnerPage>
       {book.data ? (
-        <BookForm key={book.data.id} book={book.data} />
+        <div className="w-full max-w-xl">
+          <h1 className="font-heading text-4xl">Edit book</h1>
+          <BookForm key={book.data.id} book={book.data} />
+        </div>
       ) : (
         book.isError && <BookNotice error={book.error} retry={() => book.refetch()} />
       )}
@@ -63,7 +83,7 @@ function OwnerPage({ children }: { children: ReactNode }) {
 /** What is typed into the form, before numbers are read and empty fields dropped. */
 type Entries = Record<Exclude<keyof BookDetails, 'authors'>, string> & { authors: string[] }
 
-const toEntries = (book: Book | null): Entries => ({
+const toEntries = (book: BookDetails | null | undefined): Entries => ({
   title: book?.title ?? '',
   authors: book?.authors.length ? book.authors : [''],
   isbn: book?.isbn ?? '',
@@ -79,13 +99,15 @@ const toDetails = (entries: Entries): BookDetails => ({
   pageCount: entries.pageCount ? Number(entries.pageCount) : null,
 })
 
-function BookForm({ book }: { book: Book | null }) {
-  const [entries, setEntries] = useState(() => toEntries(book))
+/** Edits a Book, or adds one, starting from what was found in a catalogue if anything was. */
+function BookForm({ book, found }: { book: Book | null; found?: CatalogueBook | null }) {
+  const [entries, setEntries] = useState(() => toEntries(book ?? found?.details))
+  const [cover, setCover] = useState(found?.cover ?? null)
   const form = useRef<HTMLFormElement>(null)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const mutation = useMutation({
-    mutationFn: (allowDuplicate: boolean) => saveBook(book?.id ?? null, toDetails(entries), allowDuplicate),
+    mutationFn: (allowDuplicate: boolean) => saveBook(book?.id ?? null, toDetails(entries), { allowDuplicate, cover }),
     onSuccess: async (saved) => {
       queryClient.setQueryData(bookQuery(String(saved.id)).queryKey, saved)
       await queryClient.invalidateQueries({ queryKey: shelfQuery.queryKey })
@@ -119,10 +141,10 @@ function BookForm({ book }: { book: Book | null }) {
   })
 
   return (
-    <form ref={form} onSubmit={submit} className="w-full max-w-xl">
-      <h1 className="font-heading text-4xl">{book ? 'Edit book' : 'Add a book'}</h1>
-      <div className="mt-8 grid gap-6">
-        <TextField label="Title" required autoFocus={!book} {...field('title')} />
+    <form ref={form} onSubmit={submit} className="mt-8">
+      <div className="grid gap-6">
+        {cover && <FoundCover cover={cover} onRemove={() => setCover(null)} />}
+        <TextField label="Title" required autoFocus={!!found} {...field('title')} />
         <Authors authors={entries.authors} error={fieldErrors.authors} onChange={(authors) => change({ authors })} />
         <div className="grid items-start gap-6 sm:grid-cols-2">
           <TextField
@@ -190,6 +212,24 @@ function BookForm({ book }: { book: Book | null }) {
         </div>
       </div>
     </form>
+  )
+}
+
+/** The cover that will be saved with the Book, unless the Owner decides against it. */
+function FoundCover({ cover, onRemove }: { cover: string; onRemove: () => void }) {
+  return (
+    <div className="flex items-end gap-4">
+      <img
+        src={catalogueCoverUrl(cover)}
+        alt="Cover found for this book"
+        // The Owner should not save a cover unseen.
+        onError={onRemove}
+        className="bg-muted aspect-2/3 w-24 rounded-r-sm rounded-l-[2px] object-cover shadow-md shadow-foreground/20"
+      />
+      <Button type="button" variant="outline" onClick={onRemove}>
+        Leave out cover
+      </Button>
+    </div>
   )
 }
 
