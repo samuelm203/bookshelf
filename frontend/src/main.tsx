@@ -8,6 +8,7 @@ import { AddBookPage, EditBookPage } from '@/pages/BookFormPage'
 import { BookPage } from '@/pages/BookPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { ShelfPage } from '@/pages/ShelfPage'
+import { StatisticsPage } from '@/pages/StatisticsPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -28,6 +29,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/books/new" element={<AddBookPage />} />
           <Route path="/books/:id" element={<BookPage />} />
           <Route path="/books/:id/edit" element={<EditBookPage />} />
+          <Route path="/statistics" element={<StatisticsPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

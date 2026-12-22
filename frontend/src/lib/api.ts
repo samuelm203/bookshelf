@@ -148,6 +148,19 @@ export async function pauseRead(id: number): Promise<void> {
   await request(`/reads/${id}/pause`, { method: 'POST' })
 }
 
+export type Statistics = {
+  /** Newest first. */
+  years: { year: number; books: number; pages: number }[]
+  currentStreak: number
+  longestStreak: number
+  /** Pages per day with a reading session, or null while there is none to go by. */
+  pace: number | null
+}
+
+export async function getStatistics(): Promise<Statistics> {
+  return (await request('/statistics')).json()
+}
+
 export async function reopenRead(id: number): Promise<void> {
   await request(`/reads/${id}/reopen`, { method: 'POST' })
 }

@@ -16,6 +16,9 @@ export function Page({ isHome = false, actions, children }: { isHome?: boolean; 
         {isOwner && (
           <div className="flex items-center gap-2">
             {actions}
+            <Button asChild variant="ghost">
+              <Link to="/statistics">Statistics</Link>
+            </Button>
             <LogoutButton />
           </div>
         )}
