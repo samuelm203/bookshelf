@@ -1,3 +1,6 @@
+// Unrated Reads and Books leave the rating out of the JSON, which needs EncodeDefault.
+@file:OptIn(ExperimentalSerializationApi::class)
+
 package bookshelf
 
 import io.ktor.http.HttpStatusCode
@@ -10,8 +13,13 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -36,11 +44,27 @@ fun Read.status() = when {
 /** Status of a Book with these Reads: an open one counts before any finished ones. */
 fun List<Read>.bookStatus() = (find { it.isOpen } ?: firstOrNull())?.status() ?: Status.WANT_TO_READ
 
+/** The Rating a Book shows: that of its most recently finished Read, given Reads newest first. */
+fun List<Read>.bookRating() = firstOrNull { !it.isOpen }?.rating
+
 @Serializable
 private data class ReadsResponse(val reads: List<ReadResponse>)
 
 @Serializable
-private data class ReadResponse(val id: Long, val status: Status, val startedOn: String?, val finishedOn: String?)
+private data class ReadResponse(
+    val id: Long,
+    val status: Status,
+    val startedOn: String?,
+    val finishedOn: String?,
+    /** Left out while unrated. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val rating: Int? = null,
+)
+
+/** Taken as any JSON value, so that what is not a whole number is answered like any other wrong entry. */
+@Serializable
+private data class RatingInput(val rating: JsonElement? = null) {
+    fun stars(): Int? = (rating as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull?.takeIf { it in 1..5 }
+}
 
 /** Dates as entered, in ISO form. Which of them are needed depends on the request. */
 @Serializable
@@ -106,6 +130,16 @@ fun Route.reads(books: BookStore, reads: ReadStore, clock: Clock) {
             call.respondToChange { reads.finish(it, LocalDate.parse(dates.finishedOn)) }
         }
 
+        put("/rating") {
+            val stars = call.receive<RatingInput>().stars() ?: return@put call.respond(
+                HttpStatusCode.BadRequest,
+                ProblemsResponse(mapOf("rating" to "Choose 1 to 5 stars.")),
+            )
+            call.respondToChange { reads.rate(it, stars) }
+        }
+
+        delete("/rating") { call.respondToChange { reads.rate(it, null) } }
+
         delete {
             val deleted = call.id()?.let { reads.delete(it) } ?: false
             call.respond(if (deleted) HttpStatusCode.NoContent else HttpStatusCode.NotFound)
@@ -135,4 +169,4 @@ private suspend fun ApplicationCall.respondToChange(
     ReadChange.Conflict -> respond(HttpStatusCode.Conflict)
 }
 
-private fun Read.toResponse() = ReadResponse(id, status(), startedOn?.toString(), finishedOn?.toString())
+private fun Read.toResponse() = ReadResponse(id, status(), startedOn?.toString(), finishedOn?.toString(), rating)

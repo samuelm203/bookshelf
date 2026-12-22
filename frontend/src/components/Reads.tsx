@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { RatingInput, Stars } from '@/components/Rating'
 import { ReadingSessions } from '@/components/ReadingSessions'
 import { StatusLabel } from '@/components/StatusLabel'
 import {
@@ -21,6 +22,7 @@ import {
   type FieldErrors,
   finishRead,
   pauseRead,
+  rateRead,
   recordPastRead,
   resumeRead,
   startRead,
@@ -106,6 +108,12 @@ export function Reads({ bookId }: { bookId: number }) {
             <li key={read.id} className="py-4">
               <StatusLabel status={read.status} />
               <Dates read={read} />
+              {read.status === 'finished' &&
+                (isOwner ? (
+                  <ReadRating bookId={bookId} read={read} />
+                ) : (
+                  read.rating && <Stars rating={read.rating} className="mt-1" />
+                ))}
               {isOwner && <Controls bookId={bookId} read={read} ask={ask} askForDates={askForDates} />}
               {isOwner && <ReadingSessions bookId={bookId} read={read} />}
             </li>
@@ -147,6 +155,34 @@ function Dates({ read: { startedOn, finishedOn } }: { read: Read }) {
         </span>
       )}
     </p>
+  )
+}
+
+function ReadRating({ bookId, read }: { bookId: number; read: Read }) {
+  // One after another, so that the last choice wins however fast the arrow keys move through the stars.
+  const mutation = useReadMutation(
+    bookId,
+    (rating: number | null) => rateRead(read.id, rating),
+    undefined,
+    `rating-${read.id}`,
+  )
+  // Shown until it is saved. Kept here, because the mutation reports itself only after the click was drawn.
+  const [chosen, setChosen] = useState<number | null>()
+  function rate(rating: number | null) {
+    setChosen(rating)
+    // Only called for the latest choice.
+    mutation.mutate(rating, { onSettled: () => setChosen(undefined) })
+  }
+  return (
+    <>
+      <RatingInput
+        name={`rating-${read.id}`}
+        context={read.finishedOn ? `for the read finished ${formatDate(read.finishedOn)}` : ''}
+        rating={chosen === undefined ? (read.rating ?? null) : chosen}
+        onChange={rate}
+      />
+      {mutation.isError && <ErrorMessage error={mutation.error} className="mt-2" />}
+    </>
   )
 }
 
@@ -332,7 +368,7 @@ function DeleteRead({ bookId, read, close }: { bookId: number; read: Read; close
 }
 
 /** Saves a change to a Read and refreshes everything that shows it before calling [onDone]. */
-function useReadMutation(bookId: number, save: () => Promise<void>, onDone?: () => void) {
+function useReadMutation<T = void>(bookId: number, save: (input: T) => Promise<void>, onDone?: () => void, scope?: string) {
   const queryClient = useQueryClient()
   const refresh = () =>
     Promise.all([
@@ -341,6 +377,8 @@ function useReadMutation(bookId: number, save: () => Promise<void>, onDone?: () 
     ])
   return useMutation({
     mutationFn: save,
+    // Mutations of the same scope wait for each other.
+    scope: scope ? { id: scope } : undefined,
     onSuccess: async () => {
       await refresh()
       onDone?.()

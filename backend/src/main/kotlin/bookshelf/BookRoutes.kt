@@ -1,3 +1,6 @@
+// Unrated Reads and Books leave the rating out of the JSON, which needs EncodeDefault.
+@file:OptIn(ExperimentalSerializationApi::class)
+
 package bookshelf
 
 import io.ktor.http.HttpStatusCode
@@ -10,6 +13,8 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import java.time.Clock
 import java.time.LocalDate
@@ -18,7 +23,14 @@ import java.time.LocalDate
 private data class ShelfResponse(val books: List<ShelfBook>)
 
 @Serializable
-private data class ShelfBook(val id: Long, val title: String, val authors: List<String>, val status: Status, val hasCover: Boolean)
+private data class ShelfBook(
+    val id: Long,
+    val title: String,
+    val authors: List<String>,
+    val status: Status,
+    val hasCover: Boolean,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val rating: Int? = null,
+)
 
 @Serializable
 private data class BookResponse(
@@ -32,6 +44,7 @@ private data class BookResponse(
     val pageCount: Int?,
     val status: Status,
     val hasCover: Boolean,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val rating: Int? = null,
 )
 
 @Serializable
@@ -50,7 +63,8 @@ fun Route.books(store: BookStore, reads: ReadStore, covers: CoverStore, catalogu
         call.respond(
             ShelfResponse(
                 store.all().map {
-                    ShelfBook(it.id, it.details.title, it.details.authors, readsByBook[it.id].orEmpty().bookStatus(), it.id in covered)
+                    val ofBook = readsByBook[it.id].orEmpty()
+                    ShelfBook(it.id, it.details.title, it.details.authors, ofBook.bookStatus(), it.id in covered, ofBook.bookRating())
                 },
             ),
         )
@@ -111,5 +125,8 @@ private suspend fun ApplicationCall.respondSaved(
 }
 
 private fun Book.toResponse(reads: List<Read>, hasCover: Boolean) = with(details) {
-    BookResponse(id, title, authors, isbn, firstPublished, publisher, language, pageCount, reads.bookStatus(), hasCover)
+    BookResponse(
+        id, title, authors, isbn, firstPublished, publisher, language, pageCount,
+        reads.bookStatus(), hasCover, reads.bookRating(),
+    )
 }
