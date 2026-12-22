@@ -1,15 +1,18 @@
-import { useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
-import { Page } from '@/components/Page'
+import { Notice, Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
 import { ApiError, saveBook, type Book, type BookDetails, type Duplicate } from '@/lib/api'
 import { commonLanguages, otherLanguages } from '@/lib/languages'
-import { bookQuery, sessionQuery, shelfQuery } from '@/lib/queries'
+import { bookQuery, editedBookQuery, sessionQuery, shelfQuery } from '@/lib/queries'
 import { BookNotice } from '@/pages/BookPage'
+
+/** Announced books may appear next year. */
+const latestYear = new Date().getFullYear() + 1
 
 export function AddBookPage() {
   return (
@@ -21,7 +24,7 @@ export function AddBookPage() {
 
 export function EditBookPage() {
   const { id = '' } = useParams()
-  const book = useQuery(bookQuery(id))
+  const book = useQuery(editedBookQuery(id))
   return (
     <OwnerPage>
       {book.data ? (
@@ -36,8 +39,25 @@ export function EditBookPage() {
 /** Sends Visitors to the shelf. The API would reject their changes anyway. */
 function OwnerPage({ children }: { children: ReactNode }) {
   const session = useQuery(sessionQuery)
-  if (session.data && !session.data.owner) return <Navigate to="/" replace />
-  return <Page>{session.data && children}</Page>
+  // Once open, the page stays when the session ends by itself, so nothing typed is lost. Logging out clears the data.
+  const [isOpen, setIsOpen] = useState(false)
+  if (session.data?.owner && !isOpen) setIsOpen(true)
+  if (!session.data && isOpen) setIsOpen(false)
+
+  if (session.data && !session.data.owner && !isOpen) return <Navigate to="/" replace />
+  return (
+    <Page>
+      {session.data
+        ? children
+        : session.isError && (
+            <Notice title="The page could not be loaded">
+              <Button variant="outline" onClick={() => session.refetch()}>
+                Try again
+              </Button>
+            </Notice>
+          )}
+    </Page>
+  )
 }
 
 /** What is typed into the form, before numbers are read and empty fields dropped. */
@@ -61,6 +81,7 @@ const toDetails = (entries: Entries): BookDetails => ({
 
 function BookForm({ book }: { book: Book | null }) {
   const [entries, setEntries] = useState(() => toEntries(book))
+  const form = useRef<HTMLFormElement>(null)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const mutation = useMutation({
@@ -74,6 +95,10 @@ function BookForm({ book }: { book: Book | null }) {
   const error = mutation.error instanceof ApiError ? mutation.error : null
   const fieldErrors = error?.fieldErrors ?? {}
   const duplicates = error?.duplicates ?? []
+
+  useEffect(() => {
+    if (mutation.error) form.current?.querySelector<HTMLElement>('[aria-invalid=true], [data-warning]')?.focus()
+  }, [mutation.error])
 
   function change(changes: Partial<Entries>) {
     setEntries({ ...entries, ...changes })
@@ -94,13 +119,21 @@ function BookForm({ book }: { book: Book | null }) {
   })
 
   return (
-    <form onSubmit={submit} className="w-full max-w-xl">
+    <form ref={form} onSubmit={submit} className="w-full max-w-xl">
       <h1 className="font-heading text-4xl">{book ? 'Edit book' : 'Add a book'}</h1>
       <div className="mt-8 grid gap-6">
         <TextField label="Title" required autoFocus={!book} {...field('title')} />
         <Authors authors={entries.authors} error={fieldErrors.authors} onChange={(authors) => change({ authors })} />
         <div className="grid items-start gap-6 sm:grid-cols-2">
-          <TextField label="First published" hint="Negative for years BC" type="number" step={1} {...field('firstPublished')} />
+          <TextField
+            label="First published"
+            hint="Negative for years BC"
+            type="number"
+            min={-5000}
+            max={latestYear}
+            step={1}
+            {...field('firstPublished')}
+          />
           <TextField label="Pages" type="number" min={1} max={100000} step={1} {...field('pageCount')} />
           <Field id="language" label="Language" error={fieldErrors.language}>
             <NativeSelect
@@ -162,7 +195,7 @@ function BookForm({ book }: { book: Book | null }) {
 
 function DuplicateWarning({ duplicates }: { duplicates: Duplicate[] }) {
   return (
-    <div role="alert" className="bg-muted rounded-lg border p-4">
+    <div role="alert" data-warning tabIndex={-1} className="bg-muted rounded-lg border p-4">
       <p className="font-medium">This book seems to be on the shelf already:</p>
       <ul className="mt-1">
         {duplicates.map(({ id, title, authors }) => (

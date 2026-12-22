@@ -9,7 +9,13 @@ import { BookPage } from '@/pages/BookPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { ShelfPage } from '@/pages/ShelfPage'
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } })
+const queryClient = new QueryClient({
+  defaultOptions: {
+    // Being offline should show an error rather than wait silently.
+    queries: { retry: 1, networkMode: 'always' },
+    mutations: { networkMode: 'always' },
+  },
+})
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

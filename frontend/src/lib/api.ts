@@ -63,7 +63,12 @@ export async function saveBook(id: number | null, details: BookDetails, allowDup
 }
 
 export async function removeBook(id: number): Promise<void> {
-  await request(`/books/${id}`, { method: 'DELETE' })
+  try {
+    await request(`/books/${id}`, { method: 'DELETE' })
+  } catch (error) {
+    // It was already removed elsewhere, which is what we want.
+    if (!(error instanceof ApiError && error.status === 404)) throw error
+  }
 }
 
 export async function login(password: string): Promise<void> {
