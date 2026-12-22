@@ -1,0 +1,78 @@
+package bookshelf
+
+import kotlinx.serialization.Serializable
+import java.util.Locale
+
+private const val MAX_TEXT = 500
+private const val MAX_AUTHORS = 50
+private const val MAX_PAGES = 100_000
+private const val EARLIEST_YEAR = -5000
+private const val TOO_LONG = "Use at most $MAX_TEXT characters."
+private val languages = Locale.getISOLanguages().toSet()
+
+/** What the Owner enters about a Book. Only the title is required. */
+@Serializable
+data class BookDetails(
+    val title: String = "",
+    val authors: List<String> = emptyList(),
+    val isbn: String? = null,
+    /** Year the work first appeared, negative for years BC. */
+    val firstPublished: Int? = null,
+    val publisher: String? = null,
+    /** ISO 639-1 code. */
+    val language: String? = null,
+    val pageCount: Int? = null,
+) {
+    /** Trims every text, drops empty ones and turns the ISBN into its 13-digit form if it is valid. */
+    fun tidied() = copy(
+        title = title.trim(),
+        authors = authors.map { it.trim() }.filter { it.isNotEmpty() },
+        isbn = isbn?.trim()?.ifEmpty { null }?.let { toIsbn13(it) ?: it },
+        publisher = publisher?.trim()?.ifEmpty { null },
+        language = language?.trim()?.ifEmpty { null },
+    )
+
+    /** What is wrong with these tidied details, by field; empty if nothing is. */
+    fun problems(currentYear: Int): Map<String, String> = buildMap {
+        when {
+            title.isEmpty() -> put("title", "Enter a title.")
+            title.length > MAX_TEXT -> put("title", TOO_LONG)
+        }
+        when {
+            authors.size > MAX_AUTHORS -> put("authors", "Enter at most $MAX_AUTHORS authors.")
+            authors.any { it.length > MAX_TEXT } -> put("authors", TOO_LONG)
+        }
+        if (isbn != null && toIsbn13(isbn) == null) put("isbn", "This is not a valid ISBN. Check it for typos.")
+        when {
+            firstPublished == null -> {}
+            firstPublished == 0 -> put("firstPublished", "There was no year 0. Use a negative year for BC.")
+            firstPublished !in EARLIEST_YEAR..currentYear + 1 ->
+                put("firstPublished", "Enter a year between $EARLIEST_YEAR and ${currentYear + 1}.")
+        }
+        if (publisher != null && publisher.length > MAX_TEXT) put("publisher", TOO_LONG)
+        if (language != null && language !in languages) put("language", "Choose a language from the list.")
+        if (pageCount != null && pageCount !in 1..MAX_PAGES) put("pageCount", "Enter a number between 1 and $MAX_PAGES.")
+    }
+}
+
+private val isbnSeparators = Regex("[\\s\\p{Pd}]")
+private val isbn10 = Regex("[0-9]{9}[0-9X]")
+private val isbn13 = Regex("97[89][0-9]{10}")
+
+/** The 13-digit form of an ISBN-10 or ISBN-13, or null if its check digit or shape is wrong. */
+fun toIsbn13(text: String): String? {
+    val isbn = text.replace(isbnSeparators, "").uppercase()
+    return when {
+        isbn13.matches(isbn) -> isbn.takeIf { it.last() == checkDigit(it.dropLast(1)) }
+        isbn10.matches(isbn) -> {
+            val sum = isbn.withIndex().sumOf { (index, char) -> (10 - index) * if (char == 'X') 10 else char.digitToInt() }
+            if (sum % 11 == 0) "978${isbn.dropLast(1)}".let { it + checkDigit(it) } else null
+        }
+        else -> null
+    }
+}
+
+private fun checkDigit(first12: String): Char {
+    val sum = first12.withIndex().sumOf { (index, char) -> char.digitToInt() * if (index % 2 == 0) 1 else 3 }
+    return ((10 - sum % 10) % 10).digitToChar()
+}
