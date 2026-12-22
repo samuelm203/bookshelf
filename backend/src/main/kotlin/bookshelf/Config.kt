@@ -13,6 +13,8 @@ data class Config(
     val clientIpHeader: String? = null,
     /** Directory of the built frontend; null serves the API alone. */
     val frontend: Path? = null,
+    /** Without a key, Google Books is never asked. */
+    val googleBooksKey: String? = null,
 ) {
     init {
         require(isPasswordHash(passwordHash)) {
@@ -34,6 +36,7 @@ data class Config(
                 },
                 clientIpHeader = value("BOOKSHELF_CLIENT_IP_HEADER"),
                 frontend = value("BOOKSHELF_FRONTEND")?.let(::Path),
+                googleBooksKey = value("BOOKSHELF_GOOGLE_BOOKS_KEY")?.trim(),
             )
         }
     }

@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RatingInput, Stars } from '@/components/Rating'
+import { ReadingSessions } from '@/components/ReadingSessions'
 import { StatusLabel } from '@/components/StatusLabel'
 import {
   AlertDialog,
@@ -114,6 +115,7 @@ export function Reads({ bookId }: { bookId: number }) {
                   read.rating && <Stars rating={read.rating} className="mt-1" />
                 ))}
               {isOwner && <Controls bookId={bookId} read={read} ask={ask} askForDates={askForDates} />}
+              {isOwner && <ReadingSessions bookId={bookId} read={read} />}
             </li>
           ))}
         </ul>
@@ -350,8 +352,8 @@ function DeleteRead({ bookId, read, close }: { bookId: number; read: Read; close
       <AlertDialogHeader>
         <AlertDialogTitle>Delete this read?</AlertDialogTitle>
         <AlertDialogDescription>
-          {read.startedOn ? `The read you started on ${formatDate(read.startedOn)}` : 'This read'} is deleted for good. The
-          book stays on the shelf.
+          {read.startedOn ? `The read you started on ${formatDate(read.startedOn)}` : 'This read'} is deleted for good, along with
+          its reading sessions. The book stays on the shelf.
         </AlertDialogDescription>
         {mutation.isError && <ErrorMessage error={mutation.error} />}
       </AlertDialogHeader>

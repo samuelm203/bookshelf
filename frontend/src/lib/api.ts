@@ -4,7 +4,7 @@ export type ReadStatus = 'reading' | 'paused' | 'finished'
 /** Status of a Book. */
 export type Status = 'want-to-read' | ReadStatus
 
-export type ShelfBook = { id: number; title: string; authors: string[]; status: Status; rating?: number }
+export type ShelfBook = { id: number; title: string; authors: string[]; status: Status; hasCover: boolean; rating?: number }
 
 export type BookDetails = {
   title: string
@@ -16,7 +16,18 @@ export type BookDetails = {
   pageCount: number | null
 }
 
-export type Book = BookDetails & { id: number; status: Status; rating?: number }
+export type Book = BookDetails & { id: number; status: Status; hasCover: boolean; rating?: number }
+
+/** A Book as a catalogue describes it. The cover is a name the server knows, not an address. */
+export type CatalogueBook = { details: BookDetails; cover: string | null }
+
+export type CatalogueResults = {
+  results: CatalogueBook[]
+  /** Name of the catalogue the results are from. */
+  source: string | null
+  /** Whether a catalogue failed, so that there may be more to find. */
+  incomplete: boolean
+}
 
 /** One pass through a Book. Dates are ISO dates; the start of a past Read may be unknown. */
 export type Read = {
@@ -41,7 +52,7 @@ export type BookText = BookTextDetails & { id: number }
 /** Which of the two a text is, as in the API's paths. */
 export type BookTextKind = 'notes' | 'quotes'
 
-export type FieldErrors = Partial<Record<keyof BookDetails | keyof ReadDates | keyof BookTextDetails, string>>
+export type FieldErrors = Partial<Record<keyof BookDetails | keyof ReadDates | keyof BookTextDetails | keyof ReadingSessionDetails, string>>
 
 export class ApiError extends Error {
   readonly status: number
@@ -77,14 +88,39 @@ export const getSession = async (): Promise<{ owner: boolean }> => (await reques
 
 export const getBook = async (id: string): Promise<Book> => (await request(`/books/${encodeURIComponent(id)}`)).json()
 
+type SaveOptions = {
+  allowDuplicate: boolean
+  /** Cover from a catalogue for a new Book. */
+  cover: string | null
+}
+
 /** Adds a Book, or replaces the details of the one with the given id. */
-export async function saveBook(id: number | null, details: BookDetails, allowDuplicate: boolean): Promise<Book> {
-  const query = allowDuplicate ? '?allowDuplicate=true' : ''
+export async function saveBook(id: number | null, details: BookDetails, { allowDuplicate, cover }: SaveOptions): Promise<Book> {
+  const query = new URLSearchParams()
+  if (allowDuplicate) query.set('allowDuplicate', 'true')
+  if (cover) query.set('cover', cover)
   const response =
     id === null
-      ? await request(`/books${query}`, withJson('POST', details))
-      : await request(`/books/${id}${query}`, withJson('PUT', details))
+      ? await request(`/books?${query}`, withJson('POST', details))
+      : await request(`/books/${id}?${query}`, withJson('PUT', details))
   return response.json()
+}
+
+export async function searchCatalogues(text: string, signal: AbortSignal): Promise<CatalogueResults> {
+  return (await request(`/catalogue/search?${new URLSearchParams({ q: text })}`, { signal })).json()
+}
+
+export const catalogueCoverUrl = (cover: string) => `/api/catalogue/covers/${encodeURIComponent(cover)}`
+
+export const coverUrl = (bookId: number) => `/api/books/${bookId}/cover`
+
+export async function removeCover(bookId: number): Promise<void> {
+  try {
+    await request(`/books/${bookId}/cover`, { method: 'DELETE' })
+  } catch (error) {
+    // It was already removed elsewhere, which is what we want.
+    if (!(error instanceof ApiError && error.status === 404)) throw error
+  }
 }
 
 export async function removeBook(id: number): Promise<void> {
@@ -175,4 +211,39 @@ export async function login(password: string): Promise<void> {
 
 export async function logout(): Promise<void> {
   await request('/logout', { method: 'POST' })
+}
+
+/** What the Owner enters about a sitting: how far they got, as a page or a percentage. */
+export type ReadingSessionDetails = { date: string; page: number | null; percentage: number | null }
+
+/**
+ * A Reading Session. Its page or percentage is what was entered; atPage and atPercentage add what is converted from it,
+ * if the Book has a page count. pagesRead counts from the previous session, if that can be told.
+ */
+export type ReadingSession = ReadingSessionDetails & {
+  id: number
+  atPage: number | null
+  atPercentage: number | null
+  pagesRead: number | null
+}
+
+/** The sessions of a Read, latest first. Only the Owner may ask for them. */
+export async function getReadingSessions(readId: number): Promise<ReadingSession[]> {
+  const body: { sessions: ReadingSession[] } = await (await request(`/reads/${readId}/reading-sessions`)).json()
+  return body.sessions
+}
+
+/** Adds a Reading Session, or corrects the one with the given id. */
+export async function saveReadingSession(readId: number, id: number | null, details: ReadingSessionDetails): Promise<void> {
+  const path = `/reads/${readId}/reading-sessions`
+  await (id === null ? request(path, withJson('POST', details)) : request(`${path}/${id}`, withJson('PUT', details)))
+}
+
+export async function removeReadingSession(readId: number, id: number): Promise<void> {
+  try {
+    await request(`/reads/${readId}/reading-sessions/${id}`, { method: 'DELETE' })
+  } catch (error) {
+    // Already gone, which is what we want.
+    if (!(error instanceof ApiError && error.status === 404)) throw error
+  }
 }

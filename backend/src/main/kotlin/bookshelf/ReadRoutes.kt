@@ -79,7 +79,7 @@ private data class ReadDates(val startedOn: String? = null, val finishedOn: Stri
     }
 }
 
-private fun dateProblem(text: String?, clock: Clock): String? {
+fun dateProblem(text: String?, clock: Clock): String? {
     if (text == null) return "Enter a date."
     val date = try {
         LocalDate.parse(text)

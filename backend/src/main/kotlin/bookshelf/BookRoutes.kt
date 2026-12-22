@@ -28,6 +28,7 @@ private data class ShelfBook(
     val title: String,
     val authors: List<String>,
     val status: Status,
+    val hasCover: Boolean,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val rating: Int? = null,
 )
 
@@ -42,6 +43,7 @@ private data class BookResponse(
     val language: String?,
     val pageCount: Int?,
     val status: Status,
+    val hasCover: Boolean,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val rating: Int? = null,
 )
 
@@ -54,14 +56,15 @@ private data class DuplicatesResponse(val duplicates: List<Duplicate>)
 @Serializable
 private data class Duplicate(val id: Long, val title: String, val authors: List<String>)
 
-fun Route.books(store: BookStore, reads: ReadStore, clock: Clock) {
+fun Route.books(store: BookStore, reads: ReadStore, covers: CoverStore, catalogues: Catalogues, clock: Clock) {
     get("/shelf") {
         val readsByBook = reads.byBook()
+        val covered = covers.bookIds()
         call.respond(
             ShelfResponse(
                 store.all().map {
                     val ofBook = readsByBook[it.id].orEmpty()
-                    ShelfBook(it.id, it.details.title, it.details.authors, ofBook.bookStatus(), ofBook.bookRating())
+                    ShelfBook(it.id, it.details.title, it.details.authors, ofBook.bookStatus(), it.id in covered, ofBook.bookRating())
                 },
             ),
         )
@@ -69,19 +72,23 @@ fun Route.books(store: BookStore, reads: ReadStore, clock: Clock) {
 
     post("/books") {
         val details = call.receiveDetails(clock) ?: return@post
-        call.respondSaved(store.add(details, call.allowsDuplicate()), reads, HttpStatusCode.Created)
+        val result = store.add(details, call.allowsDuplicate())
+        // The Book is saved by now, so a cover that cannot be fetched does not get in its way.
+        val hasCover = result is SaveResult.Saved &&
+            call.request.queryParameters["cover"]?.let { catalogues.cover(it) }?.let { covers.save(result.book.id, it) } ?: false
+        call.respondSaved(result, reads, hasCover, HttpStatusCode.Created)
     }
 
     route("/books/{id}") {
         get {
             val book = call.bookId()?.let { store.find(it) } ?: return@get call.respond(HttpStatusCode.NotFound)
-            call.respond(book.toResponse(reads.of(book.id)))
+            call.respond(book.toResponse(reads.of(book.id), covers.has(book.id)))
         }
 
         put {
             val id = call.bookId()?.let { store.find(it) }?.id ?: return@put call.respond(HttpStatusCode.NotFound)
             val details = call.receiveDetails(clock) ?: return@put
-            call.respondSaved(store.edit(id, details, call.allowsDuplicate()), reads, HttpStatusCode.OK)
+            call.respondSaved(store.edit(id, details, call.allowsDuplicate()), reads, covers.has(id), HttpStatusCode.OK)
         }
 
         delete {
@@ -91,7 +98,7 @@ fun Route.books(store: BookStore, reads: ReadStore, clock: Clock) {
     }
 }
 
-private fun ApplicationCall.bookId(): Long? = parameters["id"]?.toLongOrNull()
+fun ApplicationCall.bookId(): Long? = parameters["id"]?.toLongOrNull()
 
 /** Reads valid details, or answers the request with what is wrong and returns null. */
 private suspend fun ApplicationCall.receiveDetails(clock: Clock): BookDetails? {
@@ -105,13 +112,21 @@ private suspend fun ApplicationCall.receiveDetails(clock: Clock): BookDetails? {
 /** Whether the Owner has seen the warning about duplicates and wants to save anyway. */
 private fun ApplicationCall.allowsDuplicate() = request.queryParameters["allowDuplicate"] == "true"
 
-private suspend fun ApplicationCall.respondSaved(result: SaveResult, reads: ReadStore, status: HttpStatusCode) = when (result) {
-    is SaveResult.Saved -> respond(status, result.book.toResponse(reads.of(result.book.id)))
+private suspend fun ApplicationCall.respondSaved(
+    result: SaveResult,
+    reads: ReadStore,
+    hasCover: Boolean,
+    status: HttpStatusCode,
+) = when (result) {
+    is SaveResult.Saved -> respond(status, result.book.toResponse(reads.of(result.book.id), hasCover))
     is SaveResult.Duplicates ->
         respond(HttpStatusCode.Conflict, DuplicatesResponse(result.books.map { Duplicate(it.id, it.details.title, it.details.authors) }))
     SaveResult.NotFound -> respond(HttpStatusCode.NotFound)
 }
 
-private fun Book.toResponse(reads: List<Read>) = with(details) {
-    BookResponse(id, title, authors, isbn, firstPublished, publisher, language, pageCount, reads.bookStatus(), reads.bookRating())
+private fun Book.toResponse(reads: List<Read>, hasCover: Boolean) = with(details) {
+    BookResponse(
+        id, title, authors, isbn, firstPublished, publisher, language, pageCount,
+        reads.bookStatus(), hasCover, reads.bookRating(),
+    )
 }
