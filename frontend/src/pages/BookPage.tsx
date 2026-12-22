@@ -132,7 +132,7 @@ function RemoveButton({ book }: { book: Book }) {
           <AlertDialogDescription>
             {book.status === 'want-to-read'
               ? 'The book and its details are deleted for good.'
-              : 'The book, its details and all its reads are deleted for good.'}
+              : 'The book, its details and all its reads with their reading sessions are deleted for good.'}
             <NotesAndQuotesLoss bookId={book.id} />
           </AlertDialogDescription>
           {mutation.isError && (

@@ -77,6 +77,8 @@ class ReadStore(private val database: Database) {
             it.isOpen && finishedOn != null -> ReadChange.Conflict
             !it.isOpen && finishedOn == null ->
                 ReadChange.Invalid(mapOf("finishedOn" to "This read is finished, so it needs a finish date."))
+            firstSessionDate(id)?.let { first -> startedOn > first } == true ->
+                ReadChange.Invalid(mapOf("startedOn" to "There is a reading session before this date."))
             else -> it.copy(startedOn = startedOn, finishedOn = finishedOn).ifInOrder()
         }
     }
@@ -86,7 +88,7 @@ class ReadStore(private val database: Database) {
 
     /** Checks and saves in one transaction, so nothing can change the Read in between. */
     private suspend fun change(id: Long, decide: (Read) -> ReadChange): ReadChange = database.query {
-        val read = ReadRows.selectAll().where { ReadRows.id eq id }.singleOrNull()?.toRead() ?: return@query ReadChange.NotFound
+        val read = readWithId(id) ?: return@query ReadChange.NotFound
         decide(read).also { change ->
             if (change is ReadChange.Done) ReadRows.update({ ReadRows.id eq id }) { it.set(change.read) }
         }
@@ -99,6 +101,9 @@ private fun Read.ifInOrder(): ReadChange =
     } else {
         ReadChange.Done(this)
     }
+
+/** For checks inside another store's transaction. */
+fun readWithId(id: Long): Read? = ReadRows.selectAll().where { ReadRows.id eq id }.singleOrNull()?.toRead()
 
 private fun readsOf(bookId: Long): List<Read> =
     ReadRows.selectAll().where { ReadRows.bookId eq bookId }.map { it.toRead() }.sortedWith(newestFirst)
