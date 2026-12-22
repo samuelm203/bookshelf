@@ -1,5 +1,5 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useId, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -15,19 +15,23 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError, removeBookText, saveBookText, type BookText, type BookTextDetails, type BookTextKind } from '@/lib/api'
-import { bookTextsQuery, useBookTexts } from '@/lib/queries'
+import { bookTextsQuery, sessionQuery, useBookTexts } from '@/lib/queries'
 
 const wording = {
   notes: { title: 'Notes', one: 'note', empty: 'No notes on this book yet.' },
   quotes: { title: 'Quotes', one: 'quote', empty: 'No quotes from this book yet.' },
 }
 
-/** The Owner's Notes and Quotes on a Book. Render it for the Owner only. */
+/** The Notes and Quotes on a Book, which only the Owner sees. */
 export function NotesAndQuotes({ bookId }: { bookId: number }) {
+  const session = useQuery(sessionQuery).data
+  const [openForms, setOpenForms] = useState(0)
+  // An open form stays when the session ends by itself, so nothing typed is lost. Logging out clears the session data.
+  if (!session || (!session.owner && openForms === 0)) return null
   return (
     <>
-      <Section kind="notes" bookId={bookId} />
-      <Section kind="quotes" bookId={bookId} />
+      <Section kind="notes" bookId={bookId} setOpenForms={setOpenForms} />
+      <Section kind="quotes" bookId={bookId} setOpenForms={setOpenForms} />
     </>
   )
 }
@@ -41,7 +45,12 @@ export function NotesAndQuotesLoss({ bookId }: { bookId: number }) {
   return lost.length > 0 && ` So are its ${lost.join(' and ')}.`
 }
 
-function Section({ kind, bookId }: { kind: BookTextKind; bookId: number }) {
+/** Counts the forms that are open on the page. */
+type SetOpenForms = Dispatch<SetStateAction<number>>
+
+type SectionProps = { kind: BookTextKind; bookId: number; setOpenForms: SetOpenForms }
+
+function Section({ kind, bookId, setOpenForms }: SectionProps) {
   const { title, one, empty } = wording[kind]
   const texts = useBookTexts(kind, bookId)
   const [form, setForm] = useState<FormState>('initial')
@@ -59,7 +68,9 @@ function Section({ kind, bookId }: { kind: BookTextKind; bookId: number }) {
           </Button>
         )}
       </div>
-      {form === 'open' && <TextForm kind={kind} bookId={bookId} text={null} close={() => setForm('closed')} />}
+      {form === 'open' && (
+        <TextForm kind={kind} bookId={bookId} text={null} setOpenForms={setOpenForms} close={() => setForm('closed')} />
+      )}
       {texts.isError && (
         <div role="alert" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="text-destructive text-sm">
@@ -76,7 +87,14 @@ function Section({ kind, bookId }: { kind: BookTextKind; bookId: number }) {
       {texts.data && texts.data.length > 0 && (
         <ul className="mt-6 grid gap-8">
           {texts.data.map((text) => (
-            <Item key={text.id} kind={kind} bookId={bookId} text={text} onRemoved={() => heading.current?.focus()} />
+            <Item
+              key={text.id}
+              kind={kind}
+              bookId={bookId}
+              text={text}
+              setOpenForms={setOpenForms}
+              onRemoved={() => heading.current?.focus()}
+            />
           ))}
         </ul>
       )}
@@ -87,14 +105,14 @@ function Section({ kind, bookId }: { kind: BookTextKind; bookId: number }) {
 /** Once a form was closed, focus goes back to the button that opened it. */
 type FormState = 'initial' | 'open' | 'closed'
 
-type ItemProps = { kind: BookTextKind; bookId: number; text: BookText; onRemoved: () => void }
+type ItemProps = SectionProps & { text: BookText; onRemoved: () => void }
 
-function Item({ kind, bookId, text, onRemoved }: ItemProps) {
+function Item({ kind, bookId, text, setOpenForms, onRemoved }: ItemProps) {
   const [form, setForm] = useState<FormState>('initial')
   if (form === 'open') {
     return (
       <li>
-        <TextForm kind={kind} bookId={bookId} text={text} close={() => setForm('closed')} />
+        <TextForm kind={kind} bookId={bookId} text={text} setOpenForms={setOpenForms} close={() => setForm('closed')} />
       </li>
     )
   }
@@ -137,9 +155,9 @@ function Item({ kind, bookId, text, onRemoved }: ItemProps) {
   )
 }
 
-type TextFormProps = { kind: BookTextKind; bookId: number; text: BookText | null; close: () => void }
+type TextFormProps = SectionProps & { text: BookText | null; close: () => void }
 
-function TextForm({ kind, bookId, text, close }: TextFormProps) {
+function TextForm({ kind, bookId, text, setOpenForms, close }: TextFormProps) {
   const { one } = wording[kind]
   const [entries, setEntries] = useState(() => ({
     text: text?.text ?? '',
@@ -147,6 +165,7 @@ function TextForm({ kind, bookId, text, close }: TextFormProps) {
     page: text?.page?.toString() ?? '',
   }))
   const id = useId()
+  const form = useRef<HTMLFormElement>(null)
   const queryClient = useQueryClient()
   const mutation = useMutation({
     mutationFn: (details: BookTextDetails) => saveBookText(kind, bookId, text?.id ?? null, details),
@@ -156,6 +175,15 @@ function TextForm({ kind, bookId, text, close }: TextFormProps) {
     },
   })
   const fieldErrors = mutation.error instanceof ApiError ? mutation.error.fieldErrors : {}
+
+  useEffect(() => {
+    setOpenForms((count) => count + 1)
+    return () => setOpenForms((count) => count - 1)
+  }, [setOpenForms])
+
+  useEffect(() => {
+    if (mutation.error) form.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus()
+  }, [mutation.error])
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -175,7 +203,12 @@ function TextForm({ kind, bookId, text, close }: TextFormProps) {
   })
 
   return (
-    <form onSubmit={submit} aria-label={text ? `Edit ${one}` : `Add ${one}`} className="bg-card mt-4 grid gap-4 rounded-lg border p-4">
+    <form
+      ref={form}
+      onSubmit={submit}
+      aria-label={text ? `Edit ${one}` : `Add ${one}`}
+      className="bg-card mt-4 grid gap-4 rounded-lg border p-4"
+    >
       <Field id={`${id}-text`} label={kind === 'quotes' ? 'Quote' : 'Note'} error={fieldErrors.text}>
         <Textarea required autoFocus className="max-h-[60svh] min-h-28" {...field('text')} />
       </Field>
@@ -219,7 +252,7 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
   )
 }
 
-function DeleteButton({ kind, bookId, text, onRemoved }: ItemProps) {
+function DeleteButton({ kind, bookId, text, onRemoved }: Omit<ItemProps, 'setOpenForms'>) {
   const { one } = wording[kind]
   const [open, setOpen] = useState(false)
   const removed = useRef(false)

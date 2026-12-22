@@ -94,7 +94,7 @@ function BookView({ book }: { book: Book }) {
             <RemoveButton book={book} />
           </div>
         )}
-        {isOwner && <NotesAndQuotes bookId={book.id} />}
+        <NotesAndQuotes bookId={book.id} />
       </div>
     </article>
   )
