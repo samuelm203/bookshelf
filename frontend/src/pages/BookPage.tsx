@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { Cover } from '@/components/Cover'
 import { NotesAndQuotes, NotesAndQuotesLoss } from '@/components/NotesAndQuotes'
 import { Notice, Page } from '@/components/Page'
+import { Stars } from '@/components/Rating'
 import { Reads } from '@/components/Reads'
 import { StatusLabel } from '@/components/StatusLabel'
 import {
@@ -76,6 +77,7 @@ function BookView({ book }: { book: Book }) {
         {book.authors.length > 0 && <p className="mt-2 text-lg wrap-anywhere">{book.authors.join(', ')}</p>}
         <div className="mt-2">
           <StatusLabel status={book.status} />
+          {book.rating && <Stars rating={book.rating} />}
         </div>
         {known.length > 0 && (
           <dl className="mt-8 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 border-t pt-6">

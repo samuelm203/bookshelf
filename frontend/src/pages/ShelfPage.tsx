@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { Cover } from '@/components/Cover'
 import { Notice, Page } from '@/components/Page'
+import { Stars } from '@/components/Rating'
 import { StatusLabel } from '@/components/StatusLabel'
 import { Button } from '@/components/ui/button'
 import type { ShelfBook } from '@/lib/api'
@@ -43,6 +44,7 @@ function Books({ books }: { books: ShelfBook[] }) {
             <p className="font-heading mt-4 line-clamp-2 text-lg leading-snug wrap-anywhere">{book.title}</p>
             <p className="line-clamp-2 text-sm wrap-anywhere">{book.authors.join(', ')}</p>
             <StatusLabel status={book.status} />
+            {book.rating && <Stars rating={book.rating} />}
           </Link>
         </li>
       ))}

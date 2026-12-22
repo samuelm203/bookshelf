@@ -19,6 +19,8 @@ data class Read(
     val startedOn: LocalDate?,
     val finishedOn: LocalDate? = null,
     val paused: Boolean = false,
+    /** Whole stars from 1 to 5; only a finished Read can have them. */
+    val rating: Int? = null,
 ) {
     val isOpen get() = finishedOn == null
 }
@@ -41,6 +43,7 @@ private object ReadRows : Table("book_read") {
     val startedOn = text("started_on").nullable()
     val finishedOn = text("finished_on").nullable()
     val paused = bool("paused")
+    val rating = integer("rating").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -91,6 +94,10 @@ class ReadStore(private val database: Database) {
         }
     }
 
+    /** Rates a finished Read, or removes its Rating if [rating] is null. */
+    suspend fun rate(id: Long, rating: Int?): ReadChange =
+        change(id) { if (it.isOpen) ReadChange.Conflict else ReadChange.Done(it.copy(rating = rating)) }
+
     /** Returns whether there was such a Read. */
     suspend fun delete(id: Long): Boolean = database.query { ReadRows.deleteWhere { ReadRows.id eq id } > 0 }
 
@@ -118,6 +125,7 @@ private fun UpdateBuilder<*>.set(read: Read) {
     this[ReadRows.startedOn] = read.startedOn?.toString()
     this[ReadRows.finishedOn] = read.finishedOn?.toString()
     this[ReadRows.paused] = read.paused
+    this[ReadRows.rating] = read.rating
 }
 
 private fun ResultRow.toRead() = Read(
@@ -126,4 +134,5 @@ private fun ResultRow.toRead() = Read(
     startedOn = this[ReadRows.startedOn]?.let(LocalDate::parse),
     finishedOn = this[ReadRows.finishedOn]?.let(LocalDate::parse),
     paused = this[ReadRows.paused],
+    rating = this[ReadRows.rating],
 )

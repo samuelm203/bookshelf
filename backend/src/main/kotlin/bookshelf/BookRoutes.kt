@@ -1,3 +1,6 @@
+// Unrated Reads and Books leave the rating out of the JSON, which needs EncodeDefault.
+@file:OptIn(ExperimentalSerializationApi::class)
+
 package bookshelf
 
 import io.ktor.http.HttpStatusCode
@@ -10,6 +13,8 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import java.time.Clock
 import java.time.LocalDate
@@ -18,7 +23,13 @@ import java.time.LocalDate
 private data class ShelfResponse(val books: List<ShelfBook>)
 
 @Serializable
-private data class ShelfBook(val id: Long, val title: String, val authors: List<String>, val status: Status)
+private data class ShelfBook(
+    val id: Long,
+    val title: String,
+    val authors: List<String>,
+    val status: Status,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val rating: Int? = null,
+)
 
 @Serializable
 private data class BookResponse(
@@ -31,6 +42,7 @@ private data class BookResponse(
     val language: String?,
     val pageCount: Int?,
     val status: Status,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val rating: Int? = null,
 )
 
 @Serializable
@@ -48,7 +60,8 @@ fun Route.books(store: BookStore, reads: ReadStore, clock: Clock) {
         call.respond(
             ShelfResponse(
                 store.all().map {
-                    ShelfBook(it.id, it.details.title, it.details.authors, readsByBook[it.id].orEmpty().bookStatus())
+                    val ofBook = readsByBook[it.id].orEmpty()
+                    ShelfBook(it.id, it.details.title, it.details.authors, ofBook.bookStatus(), ofBook.bookRating())
                 },
             ),
         )
@@ -100,5 +113,5 @@ private suspend fun ApplicationCall.respondSaved(result: SaveResult, reads: Read
 }
 
 private fun Book.toResponse(reads: List<Read>) = with(details) {
-    BookResponse(id, title, authors, isbn, firstPublished, publisher, language, pageCount, reads.bookStatus())
+    BookResponse(id, title, authors, isbn, firstPublished, publisher, language, pageCount, reads.bookStatus(), reads.bookRating())
 }

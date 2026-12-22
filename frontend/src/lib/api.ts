@@ -4,7 +4,7 @@ export type ReadStatus = 'reading' | 'paused' | 'finished'
 /** Status of a Book. */
 export type Status = 'want-to-read' | ReadStatus
 
-export type ShelfBook = { id: number; title: string; authors: string[]; status: Status }
+export type ShelfBook = { id: number; title: string; authors: string[]; status: Status; rating?: number }
 
 export type BookDetails = {
   title: string
@@ -16,10 +16,17 @@ export type BookDetails = {
   pageCount: number | null
 }
 
-export type Book = BookDetails & { id: number; status: Status }
+export type Book = BookDetails & { id: number; status: Status; rating?: number }
 
 /** One pass through a Book. Dates are ISO dates; the start of a past Read may be unknown. */
-export type Read = { id: number; status: ReadStatus; startedOn: string | null; finishedOn: string | null }
+export type Read = {
+  id: number
+  status: ReadStatus
+  startedOn: string | null
+  finishedOn: string | null
+  /** 1 to 5 stars; absent while the Read is unrated. */
+  rating?: number
+}
 
 export type ReadDates = { startedOn: string | null; finishedOn: string | null }
 
@@ -115,6 +122,21 @@ export async function finishRead(id: number, finishedOn: string): Promise<void> 
 
 export async function correctRead(id: number, dates: ReadDates): Promise<void> {
   await request(`/reads/${id}`, withJson('PUT', dates))
+}
+
+/** Gives a finished Read a Rating of 1 to 5 stars, or removes it. */
+export async function rateRead(id: number, rating: number | null): Promise<void> {
+  const path = `/reads/${id}/rating`
+  if (rating !== null) {
+    await request(path, withJson('PUT', { rating }))
+    return
+  }
+  try {
+    await request(path, { method: 'DELETE' })
+  } catch (error) {
+    // The whole Read is gone, and its Rating with it.
+    if (!(error instanceof ApiError && error.status === 404)) throw error
+  }
 }
 
 /** Deletes a Read; one that is already gone counts as deleted. */
