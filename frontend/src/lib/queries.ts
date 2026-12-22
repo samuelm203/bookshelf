@@ -1,5 +1,5 @@
-import { queryOptions, useQuery } from '@tanstack/react-query'
-import { ApiError, getBook, getSession, getShelf } from '@/lib/api'
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiError, getBook, getBookTexts, getSession, getShelf, type BookTextKind } from '@/lib/api'
 
 export const shelfQuery = queryOptions({ queryKey: ['shelf'], queryFn: getShelf })
 
@@ -11,6 +11,25 @@ export const bookQuery = (id: string) =>
     queryFn: () => getBook(id),
     retry: (failures, error) => failures < 1 && !isNotFound(error),
   })
+
+export const bookTextsQuery = (kind: BookTextKind, bookId: number) =>
+  queryOptions({
+    queryKey: ['book', String(bookId), kind],
+    queryFn: () => getBookTexts(kind, bookId),
+    // Editing starts from what is listed, so never list an old copy when coming back to the page.
+    gcTime: 0,
+    retry: (failures, error) => failures < 1 && !(error instanceof ApiError && error.status < 500),
+  })
+
+/** The Notes or Quotes of a Book, for use in what only the Owner sees. */
+export function useBookTexts(kind: BookTextKind, bookId: number) {
+  const queryClient = useQueryClient()
+  return useQuery({
+    ...bookTextsQuery(kind, bookId),
+    // Logging out refetches what is on screen; checking here keeps it from asking for these as a Visitor.
+    enabled: () => queryClient.getQueryData(sessionQuery.queryKey)?.owner ?? false,
+  })
+}
 
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404
 
