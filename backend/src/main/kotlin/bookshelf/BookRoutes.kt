@@ -10,15 +10,9 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Clock
 import java.time.LocalDate
-
-@Serializable
-private enum class Status {
-    @SerialName("want-to-read") WANT_TO_READ,
-}
 
 @Serializable
 private data class ShelfResponse(val books: List<ShelfBook>)
@@ -48,26 +42,33 @@ private data class DuplicatesResponse(val duplicates: List<Duplicate>)
 @Serializable
 private data class Duplicate(val id: Long, val title: String, val authors: List<String>)
 
-fun Route.books(store: BookStore, clock: Clock) {
+fun Route.books(store: BookStore, reads: ReadStore, clock: Clock) {
     get("/shelf") {
-        call.respond(ShelfResponse(store.all().map { ShelfBook(it.id, it.details.title, it.details.authors, it.status()) }))
+        val readsByBook = reads.byBook()
+        call.respond(
+            ShelfResponse(
+                store.all().map {
+                    ShelfBook(it.id, it.details.title, it.details.authors, readsByBook[it.id].orEmpty().bookStatus())
+                },
+            ),
+        )
     }
 
     post("/books") {
         val details = call.receiveDetails(clock) ?: return@post
-        call.respondSaved(store.add(details, call.allowsDuplicate()), HttpStatusCode.Created)
+        call.respondSaved(store.add(details, call.allowsDuplicate()), reads, HttpStatusCode.Created)
     }
 
     route("/books/{id}") {
         get {
             val book = call.bookId()?.let { store.find(it) } ?: return@get call.respond(HttpStatusCode.NotFound)
-            call.respond(book.toResponse())
+            call.respond(book.toResponse(reads.of(book.id)))
         }
 
         put {
             val id = call.bookId()?.let { store.find(it) }?.id ?: return@put call.respond(HttpStatusCode.NotFound)
             val details = call.receiveDetails(clock) ?: return@put
-            call.respondSaved(store.edit(id, details, call.allowsDuplicate()), HttpStatusCode.OK)
+            call.respondSaved(store.edit(id, details, call.allowsDuplicate()), reads, HttpStatusCode.OK)
         }
 
         delete {
@@ -91,16 +92,13 @@ private suspend fun ApplicationCall.receiveDetails(clock: Clock): BookDetails? {
 /** Whether the Owner has seen the warning about duplicates and wants to save anyway. */
 private fun ApplicationCall.allowsDuplicate() = request.queryParameters["allowDuplicate"] == "true"
 
-private suspend fun ApplicationCall.respondSaved(result: SaveResult, status: HttpStatusCode) = when (result) {
-    is SaveResult.Saved -> respond(status, result.book.toResponse())
+private suspend fun ApplicationCall.respondSaved(result: SaveResult, reads: ReadStore, status: HttpStatusCode) = when (result) {
+    is SaveResult.Saved -> respond(status, result.book.toResponse(reads.of(result.book.id)))
     is SaveResult.Duplicates ->
         respond(HttpStatusCode.Conflict, DuplicatesResponse(result.books.map { Duplicate(it.id, it.details.title, it.details.authors) }))
     SaveResult.NotFound -> respond(HttpStatusCode.NotFound)
 }
 
-/** Derived rather than stored: a Book without a Read is one the Owner wants to read. */
-private fun Book.status() = Status.WANT_TO_READ
-
-private fun Book.toResponse() = with(details) {
-    BookResponse(id, title, authors, isbn, firstPublished, publisher, language, pageCount, status())
+private fun Book.toResponse(reads: List<Read>) = with(details) {
+    BookResponse(id, title, authors, isbn, firstPublished, publisher, language, pageCount, reads.bookStatus())
 }

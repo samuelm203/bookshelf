@@ -19,6 +19,9 @@ fun openDatabase(file: Path): Database {
         enforceForeignKeys(true)
         setJournalMode(SQLiteConfig.JournalMode.WAL)
         busyTimeout = 5_000
+        // Transactions wait for each other from the start. SQLite would otherwise refuse, without waiting, a
+        // transaction that reads first and then writes while another one is writing.
+        transactionMode = SQLiteConfig.TransactionMode.IMMEDIATE
     }
     val source = SQLiteDataSource(settings).apply { url = "jdbc:sqlite:$file" }
     Flyway.configure().dataSource(source).load().migrate()

@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError, removeBookText, saveBookText, type BookText, type BookTextDetails, type BookTextKind } from '@/lib/api'
+import { formatDate, today } from '@/lib/format'
 import { bookTextsQuery, sessionQuery, useBookTexts } from '@/lib/queries'
 
 const wording = {
@@ -325,15 +326,3 @@ function saveErrorMessage(error: Error, one: string, isEdit: boolean): string {
   if (status === 404) return isEdit ? `This ${one} no longer exists.` : 'This book is no longer on the shelf.'
   return 'Saving failed. Check your connection and try again.'
 }
-
-/** The current date where the Owner is, as an ISO local date. */
-function today(): string {
-  const now = new Date()
-  const pad = (number: number, length = 2) => String(number).padStart(length, '0')
-  return `${pad(now.getFullYear(), 4)}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
-
-// An ISO date without a time is read as UTC, so it must be shown as UTC too.
-const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' })
-
-const formatDate = (date: string) => dateFormat.format(new Date(date))

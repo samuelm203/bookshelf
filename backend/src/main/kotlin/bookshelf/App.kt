@@ -17,6 +17,8 @@ import java.time.Clock
 fun Application.bookshelf(config: Config, clock: Clock = Clock.systemUTC()) {
     val database = openDatabase(config.database)
     val sessions = Sessions(database, clock)
+    val books = BookStore(database)
+    val reads = ReadStore(database)
 
     install(ContentNegotiation) { json() }
     install(RequestBodyLimit) { bodyLimit { 1024 * 1024 } }
@@ -27,7 +29,8 @@ fun Application.bookshelf(config: Config, clock: Clock = Clock.systemUTC()) {
         route("/api") {
             install(ownerWrites(sessions))
             login(config, sessions, LoginLimit(clock))
-            books(BookStore(database), clock)
+            books(books, reads, clock)
+            reads(books, reads, clock)
             notes(NoteStore(database), sessions, clock)
             quotes(QuoteStore(database), sessions, clock)
             // Without this, the frontend below would answer unknown API paths.

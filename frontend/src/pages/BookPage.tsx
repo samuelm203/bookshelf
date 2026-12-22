@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { Cover } from '@/components/Cover'
 import { NotesAndQuotes, NotesAndQuotesLoss } from '@/components/NotesAndQuotes'
 import { Notice, Page } from '@/components/Page'
+import { Reads } from '@/components/Reads'
 import { StatusLabel } from '@/components/StatusLabel'
 import {
   AlertDialog,
@@ -94,6 +95,7 @@ function BookView({ book }: { book: Book }) {
             <RemoveButton book={book} />
           </div>
         )}
+        <Reads key={book.id} bookId={book.id} />
         <NotesAndQuotes bookId={book.id} />
       </div>
     </article>
@@ -128,7 +130,9 @@ function RemoveButton({ book }: { book: Book }) {
         <AlertDialogHeader>
           <AlertDialogTitle className="wrap-anywhere">Remove “{book.title}”?</AlertDialogTitle>
           <AlertDialogDescription>
-            The book and its details are deleted for good.
+            {book.status === 'want-to-read'
+              ? 'The book and its details are deleted for good.'
+              : 'The book, its details and all its reads are deleted for good.'}
             <NotesAndQuotesLoss bookId={book.id} />
           </AlertDialogDescription>
           {mutation.isError && (
