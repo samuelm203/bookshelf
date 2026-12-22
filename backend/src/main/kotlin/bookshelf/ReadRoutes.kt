@@ -130,6 +130,8 @@ fun Route.reads(books: BookStore, reads: ReadStore, clock: Clock) {
             call.respondToChange { reads.finish(it, LocalDate.parse(dates.finishedOn)) }
         }
 
+        post("/reopen") { call.respondToChange { reads.reopen(it) } }
+
         put("/rating") {
             val stars = call.receive<RatingInput>().stars() ?: return@put call.respond(
                 HttpStatusCode.BadRequest,

@@ -21,6 +21,8 @@ data class Read(
     val paused: Boolean = false,
     /** Whole stars from 1 to 5; only a finished Read can have them. */
     val rating: Int? = null,
+    /** The Rating of a reopened Read, which returns when it is finished again. */
+    val heldRating: Int? = null,
 ) {
     val isOpen get() = finishedOn == null
 }
@@ -44,6 +46,7 @@ private object ReadRows : Table("book_read") {
     val finishedOn = text("finished_on").nullable()
     val paused = bool("paused")
     val rating = integer("rating").nullable()
+    val heldRating = integer("held_rating").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -84,9 +87,18 @@ class ReadStore(private val database: Database) {
             when {
                 !it.isOpen -> ReadChange.Conflict
                 lastSessionDate(id)?.let { last -> finishedOn < last } == true -> sessionAfter
-                else -> it.copy(finishedOn = finishedOn, paused = false).ifInOrder()
+                else -> it.copy(finishedOn = finishedOn, paused = false, rating = it.heldRating, heldRating = null).ifInOrder()
             }
         }
+
+    /** Takes back a finish that was a mistake, unless another Read of the Book is open. */
+    suspend fun reopen(id: Long): ReadChange = change(id) {
+        when {
+            it.isOpen || readsOf(it.bookId).any { other -> other.isOpen } -> ReadChange.Conflict
+            it.startedOn == null -> ReadChange.Invalid(mapOf("startedOn" to "Add a start date before reopening."))
+            else -> ReadChange.Done(it.copy(finishedOn = null, rating = null, heldRating = it.rating))
+        }
+    }
 
     /** Corrects the dates of a Read, but neither finishes nor reopens it. */
     suspend fun correct(id: Long, startedOn: LocalDate?, finishedOn: LocalDate?): ReadChange = change(id) {
@@ -140,6 +152,7 @@ private fun UpdateBuilder<*>.set(read: Read) {
     this[ReadRows.finishedOn] = read.finishedOn?.toString()
     this[ReadRows.paused] = read.paused
     this[ReadRows.rating] = read.rating
+    this[ReadRows.heldRating] = read.heldRating
 }
 
 private fun ResultRow.toRead() = Read(
@@ -149,4 +162,5 @@ private fun ResultRow.toRead() = Read(
     finishedOn = this[ReadRows.finishedOn]?.let(LocalDate::parse),
     paused = this[ReadRows.paused],
     rating = this[ReadRows.rating],
+    heldRating = this[ReadRows.heldRating],
 )
