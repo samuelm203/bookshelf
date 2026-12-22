@@ -34,7 +34,7 @@ systemctl daemon-reload
 systemctl enable --now bookshelf-nightly.timer
 
 commit=$(git -C "$REPO_DIR" rev-parse HEAD)
-fetch_image "$commit" || { echo "GitHub is still building $commit. Try again in a few minutes." >&2; exit 1; }
+fetch_image "$commit" || { echo "The image of $commit could not be downloaded; GitHub may still be building it. Try again in a few minutes." >&2; exit 1; }
 grep -q '^BOOKSHELF_PASSWORD_HASH=' "$SETTINGS" || "$REPO_DIR/deploy/set-password.sh"
 compose up -d
 wait_until_healthy

@@ -15,7 +15,7 @@ main() {
 
   docker image inspect bookshelf:current >/dev/null 2>&1 && docker tag bookshelf:current bookshelf:previous
   if ! fetch_image "$latest"; then
-    echo "GitHub has no image of $latest yet. The next run tries again." >&2
+    echo "The image of $latest could not be downloaded; GitHub may still be building it. The next run tries again." >&2
     return 1
   fi
   git -C "$REPO_DIR" reset -q --hard "$latest"
