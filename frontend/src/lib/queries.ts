@@ -1,5 +1,5 @@
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, getBook, getBookTexts, getReads, getSession, getShelf, type BookTextKind } from '@/lib/api'
+import { ApiError, getBook, getBookTexts, getReads, getSession, getShelf, searchCatalogues, type BookTextKind } from '@/lib/api'
 
 export const shelfQuery = queryOptions({ queryKey: ['shelf'], queryFn: getShelf })
 
@@ -35,6 +35,17 @@ export function useBookTexts(kind: BookTextKind, bookId: number) {
 /** The Book as a form starts from it: loaded anew for each form, and left alone while the form is open. */
 export const editedBookQuery = (id: string) =>
   queryOptions({ ...bookQuery(id), queryKey: ['edited-book', id], staleTime: Infinity, gcTime: 0 })
+
+/** What the catalogues know about a title or an ISBN. */
+export const catalogueQuery = (text: string) =>
+  queryOptions({
+    queryKey: ['catalogue', text],
+    queryFn: ({ signal }) => searchCatalogues(text, signal),
+    enabled: text !== '',
+    // The server has already tried every catalogue.
+    retry: false,
+    staleTime: Infinity,
+  })
 
 /** Its key lies below the Book's, so whatever refreshes or drops the Book does the same to its Reads. */
 export const readsQuery = (bookId: string) =>
