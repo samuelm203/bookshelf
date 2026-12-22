@@ -1,1 +1,13 @@
 export const formatYear = (year: number) => (year < 0 ? `${-year} BC` : String(year))
+
+const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' })
+
+/** Writes out an ISO date, such as 5 January 2026. */
+export const formatDate = (date: string) => dateFormat.format(new Date(date))
+
+/** Today where the browser is, as an ISO date. */
+export function today(): string {
+  const now = new Date()
+  const twoDigits = (value: number) => String(value).padStart(2, '0')
+  return `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`
+}

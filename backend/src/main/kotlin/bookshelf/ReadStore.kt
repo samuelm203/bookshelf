@@ -1,0 +1,128 @@
+package bookshelf
+
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
+import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
+import java.time.LocalDate
+
+/** One pass through a Book. Without a finish date it is open, that is in progress or paused. */
+data class Read(
+    val id: Long,
+    val bookId: Long,
+    /** Null only if the start of a past Read is unknown. */
+    val startedOn: LocalDate?,
+    val finishedOn: LocalDate? = null,
+    val paused: Boolean = false,
+) {
+    val isOpen get() = finishedOn == null
+}
+
+/** What became of a change to a Read. */
+sealed interface ReadChange {
+    data class Done(val read: Read) : ReadChange
+    data object NotFound : ReadChange
+
+    /** The state of the Read, or of the Book's other Reads, does not allow the change. */
+    data object Conflict : ReadChange
+
+    /** What is wrong with the entered dates, by field. */
+    data class Invalid(val problems: Map<String, String>) : ReadChange
+}
+
+private object ReadRows : Table("book_read") {
+    val id = long("id").autoIncrement()
+    val bookId = long("book_id")
+    val startedOn = text("started_on").nullable()
+    val finishedOn = text("finished_on").nullable()
+    val paused = bool("paused")
+    override val primaryKey = PrimaryKey(id)
+}
+
+private val newestFirst = compareByDescending<Read> { it.isOpen }
+    .thenByDescending { it.finishedOn }
+    .thenByDescending { it.startedOn }
+    .thenByDescending { it.id }
+
+class ReadStore(private val database: Database) {
+    /** Lets one check and write finish before the next; SQLite would refuse the later one instead of making it wait. */
+    private val saving = Mutex()
+
+    /** The Reads of every Book that has any, newest first. */
+    suspend fun byBook(): Map<Long, List<Read>> = database.query {
+        ReadRows.selectAll().map { it.toRead() }.sortedWith(newestFirst).groupBy { it.bookId }
+    }
+
+    /** The Reads of one Book, newest first. */
+    suspend fun of(bookId: Long): List<Read> = database.query { readsOf(bookId) }
+
+    suspend fun start(bookId: Long, startedOn: LocalDate): ReadChange = saving.withLock {
+        database.query {
+            if (!bookExists(bookId)) return@query ReadChange.NotFound
+            if (readsOf(bookId).any { it.isOpen }) return@query ReadChange.Conflict
+            val id = ReadRows.insert { it.set(Read(0, bookId, startedOn)) }[ReadRows.id]
+            ReadChange.Done(Read(id, bookId, startedOn))
+        }
+    }
+
+    suspend fun setPaused(id: Long, paused: Boolean): ReadChange =
+        change(id) { if (it.isOpen) ReadChange.Done(it.copy(paused = paused)) else ReadChange.Conflict }
+
+    suspend fun finish(id: Long, finishedOn: LocalDate): ReadChange =
+        change(id) { if (it.isOpen) it.copy(finishedOn = finishedOn, paused = false).ifInOrder() else ReadChange.Conflict }
+
+    /** Corrects the dates of a Read, but neither finishes nor reopens it. */
+    suspend fun correct(id: Long, startedOn: LocalDate, finishedOn: LocalDate?): ReadChange = change(id) {
+        when {
+            it.isOpen && finishedOn != null -> ReadChange.Conflict
+            !it.isOpen && finishedOn == null ->
+                ReadChange.Invalid(mapOf("finishedOn" to "This read is finished, so it needs a finish date."))
+            else -> it.copy(startedOn = startedOn, finishedOn = finishedOn).ifInOrder()
+        }
+    }
+
+    /** Returns whether there was such a Read. */
+    suspend fun delete(id: Long): Boolean = database.query { ReadRows.deleteWhere { ReadRows.id eq id } > 0 }
+
+    /** Checks and saves in one transaction, so nothing can change the Read in between. */
+    private suspend fun change(id: Long, decide: (Read) -> ReadChange): ReadChange = saving.withLock {
+        database.query {
+            val read = ReadRows.selectAll().where { ReadRows.id eq id }.singleOrNull()?.toRead() ?: return@query ReadChange.NotFound
+            decide(read).also { change ->
+                if (change is ReadChange.Done) ReadRows.update({ ReadRows.id eq id }) { it.set(change.read) }
+            }
+        }
+    }
+}
+
+private fun Read.ifInOrder(): ReadChange =
+    if (startedOn != null && finishedOn != null && finishedOn < startedOn) {
+        ReadChange.Invalid(mapOf("finishedOn" to "The finish date must not be before the start date."))
+    } else {
+        ReadChange.Done(this)
+    }
+
+private fun readsOf(bookId: Long): List<Read> =
+    ReadRows.selectAll().where { ReadRows.bookId eq bookId }.map { it.toRead() }.sortedWith(newestFirst)
+
+private fun UpdateBuilder<*>.set(read: Read) {
+    this[ReadRows.bookId] = read.bookId
+    this[ReadRows.startedOn] = read.startedOn?.toString()
+    this[ReadRows.finishedOn] = read.finishedOn?.toString()
+    this[ReadRows.paused] = read.paused
+}
+
+private fun ResultRow.toRead() = Read(
+    id = this[ReadRows.id],
+    bookId = this[ReadRows.bookId],
+    startedOn = this[ReadRows.startedOn]?.let(LocalDate::parse),
+    finishedOn = this[ReadRows.finishedOn]?.let(LocalDate::parse),
+    paused = this[ReadRows.paused],
+)

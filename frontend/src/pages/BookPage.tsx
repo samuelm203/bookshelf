@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Cover } from '@/components/Cover'
 import { Notice, Page } from '@/components/Page'
+import { Reads } from '@/components/Reads'
 import { StatusLabel } from '@/components/StatusLabel'
 import {
   AlertDialog,
@@ -93,6 +94,7 @@ function BookView({ book }: { book: Book }) {
             <RemoveButton book={book} />
           </div>
         )}
+        <Reads key={book.id} bookId={book.id} />
       </div>
     </article>
   )
@@ -125,7 +127,11 @@ function RemoveButton({ book }: { book: Book }) {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className="wrap-anywhere">Remove “{book.title}”?</AlertDialogTitle>
-          <AlertDialogDescription>The book and its details are deleted for good.</AlertDialogDescription>
+          <AlertDialogDescription>
+            {book.status === 'want-to-read'
+              ? 'The book and its details are deleted for good.'
+              : 'The book, its details and all its reads are deleted for good.'}
+          </AlertDialogDescription>
           {mutation.isError && (
             <p role="alert" className="text-destructive text-sm">
               {mutation.error instanceof ApiError && mutation.error.status === 401
