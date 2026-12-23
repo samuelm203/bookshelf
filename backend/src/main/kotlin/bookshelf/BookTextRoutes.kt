@@ -10,16 +10,36 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 import java.time.Clock
 import java.time.LocalDate
 
 @Serializable
-private data class BookTextResponse(val id: Long, val text: String, val date: String, val page: Int?)
+private data class BookTextResponse(
+    val id: Long,
+    val text: String,
+    val date: String,
+    val page: Int?,
+    /** Only a Quote has it. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val isPublic: Boolean? = null,
+)
 
 fun Route.notes(store: NoteStore, sessions: Sessions, clock: Clock) = bookTexts("notes", store, sessions, clock)
 
-fun Route.quotes(store: QuoteStore, sessions: Sessions, clock: Clock) = bookTexts("quotes", store, sessions, clock)
+fun Route.quotes(store: QuoteStore, sessions: Sessions, clock: Clock) {
+    bookTexts("quotes", store, sessions, clock)
+    route("/books/{id}/quotes/{textId}/public") {
+        put { call.setPublic(store, true) }
+        delete { call.setPublic(store, false) }
+    }
+}
+
+private suspend fun ApplicationCall.setPublic(store: QuoteStore, isPublic: Boolean) {
+    val bookId = idOf("id") ?: return respond(HttpStatusCode.NotFound)
+    val id = idOf("textId") ?: return respond(HttpStatusCode.NotFound)
+    respond(if (store.setPublic(bookId, id, isPublic)) HttpStatusCode.NoContent else HttpStatusCode.NotFound)
+}
 
 private fun Route.bookTexts(name: String, store: BookTextStore, sessions: Sessions, clock: Clock) {
     route("/books/{id}/$name") {
@@ -66,4 +86,4 @@ private suspend fun ApplicationCall.receiveTextDetails(clock: Clock): BookTextDe
     return null
 }
 
-private fun BookText.toResponse() = BookTextResponse(id, details.text, details.date, details.page)
+private fun BookText.toResponse() = BookTextResponse(id, details.text, details.date, details.page, isPublic)

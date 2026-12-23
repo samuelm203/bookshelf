@@ -1,5 +1,6 @@
 package bookshelf
 
+import org.jetbrains.exposed.v1.core.Column
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.Table
@@ -9,18 +10,39 @@ import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 
-/** A Note or a Quote. */
-data class BookText(val id: Long, val details: BookTextDetails)
+/** A Note or a Quote. Only a Quote can be public, so [isPublic] is null for a Note. */
+data class BookText(val id: Long, val details: BookTextDetails, val isPublic: Boolean?)
+
+/** A public Quote as everyone sees it. */
+data class PublicQuote(val bookId: Long, val text: String)
 
 class NoteStore(database: Database) : BookTextStore(database, BookTextRows("note"))
 
-class QuoteStore(database: Database) : BookTextStore(database, BookTextRows("quote"))
+class QuoteStore private constructor(private val database: Database, private val rows: QuoteRows) :
+    BookTextStore(database, rows, rows.isPublic) {
+    constructor(database: Database) : this(database, QuoteRows())
+
+    /** Returns whether the Book has such a Quote. */
+    suspend fun setPublic(bookId: Long, id: Long, isPublic: Boolean): Boolean = database.query {
+        rows.update({ (rows.id eq id) and (rows.bookId eq bookId) }) { it[rows.isPublic] = isPublic } > 0
+    }
+
+    /** All public Quotes. */
+    suspend fun public(): List<PublicQuote> = database.query {
+        rows.select(rows.bookId, rows.text).where { rows.isPublic eq true }.map { PublicQuote(it[rows.bookId], it[rows.text]) }
+    }
+}
 
 /** What Notes and Quotes have in common. They are different things to the Owner, but are kept in the same way. */
-sealed class BookTextStore(private val database: Database, private val rows: BookTextRows) {
+sealed class BookTextStore(
+    private val database: Database,
+    private val rows: BookTextRows,
+    private val isPublic: Column<Boolean>? = null,
+) {
     /** Newest first. Returns null if there is no such Book. */
     suspend fun of(bookId: Long): List<BookText>? = database.query {
         if (!bookExists(bookId)) return@query null
@@ -36,13 +58,14 @@ sealed class BookTextStore(private val database: Database, private val rows: Boo
             it[rows.bookId] = bookId
             it.set(details)
         }[rows.id]
-        BookText(id, details)
+        // A new Quote is private.
+        BookText(id, details, isPublic?.let { false })
     }
 
     /** Returns null if the Book has no such text. */
     suspend fun edit(bookId: Long, id: Long, details: BookTextDetails): BookText? = database.query {
         val edited = rows.update({ (rows.id eq id) and (rows.bookId eq bookId) }) { it.set(details) }
-        if (edited == 0) null else BookText(id, details)
+        if (edited == 0) null else rows.selectAll().where { rows.id eq id }.single().toBookText()
     }
 
     /** Returns whether the Book had such a text. */
@@ -56,15 +79,22 @@ sealed class BookTextStore(private val database: Database, private val rows: Boo
         this[rows.page] = details.page
     }
 
-    private fun ResultRow.toBookText() =
-        BookText(this[rows.id], BookTextDetails(text = this[rows.text], date = this[rows.date], page = this[rows.page]))
+    private fun ResultRow.toBookText() = BookText(
+        id = this[rows.id],
+        details = BookTextDetails(text = this[rows.text], date = this[rows.date], page = this[rows.page]),
+        isPublic = isPublic?.let { this[it] },
+    )
 }
 
-class BookTextRows(name: String) : Table(name) {
+open class BookTextRows(name: String) : Table(name) {
     val id = long("id").autoIncrement()
     val bookId = long("book_id")
     val text = text("text")
     val date = text("date")
     val page = integer("page").nullable()
     override val primaryKey = PrimaryKey(id)
+}
+
+class QuoteRows : BookTextRows("quote") {
+    val isPublic = bool("is_public").default(false)
 }

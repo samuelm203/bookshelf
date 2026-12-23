@@ -19,8 +19,18 @@ import kotlinx.serialization.Serializable
 import java.time.Clock
 import java.time.LocalDate
 
+/** Quotes on the shelf: one for so many Books. */
+private const val BOOKS_PER_QUOTE = 12
+
+/** Everyone sees which Books are being read, named by their ids. A paused one is not among them. */
 @Serializable
-private data class ShelfResponse(val books: List<ShelfBook>)
+private data class ShelfResponse(val books: List<ShelfBook>, val reading: List<Long>)
+
+@Serializable
+private data class ShelfQuotesResponse(val quotes: List<ShelfQuote>)
+
+@Serializable
+private data class ShelfQuote(val bookId: Long, val text: String)
 
 /** Everyone sees cover, title and authors. The rest is left out for a Visitor. */
 @Serializable
@@ -61,22 +71,38 @@ fun Route.books(
     store: BookStore,
     reads: ReadStore,
     covers: CoverStore,
+    quotes: QuoteStore,
     catalogues: Catalogues,
     sessions: Sessions,
     clock: Clock,
 ) {
     get("/shelf") {
-        val readsByBook = if (call.isOwner(sessions)) reads.byBook() else null
+        val isOwner = call.isOwner(sessions)
+        val readsByBook = reads.byBook()
         val covered = covers.bookIds()
+        val books = store.all()
         call.respond(
             ShelfResponse(
-                store.all().map {
-                    val ofBook = readsByBook?.get(it.id).orEmpty()
-                    val status = if (readsByBook == null) null else ofBook.bookStatus()
-                    ShelfBook(it.id, it.details.title, it.details.authors, status, it.id in covered, ofBook.bookRating())
+                books = books.map {
+                    val ofBook = readsByBook[it.id].orEmpty()
+                    ShelfBook(
+                        id = it.id,
+                        title = it.details.title,
+                        authors = it.details.authors,
+                        status = if (isOwner) ofBook.bookStatus() else null,
+                        hasCover = it.id in covered,
+                        rating = if (isOwner) ofBook.bookRating() else null,
+                    )
                 },
+                reading = books.map { it.id }.filter { readsByBook[it].orEmpty().bookStatus() == Status.READING },
             ),
         )
+    }
+
+    // Apart from the shelf, which is loaded again now and then, while the choice should stay as long as someone reads it.
+    get("/shelf/quotes") {
+        val count = (store.all().size / BOOKS_PER_QUOTE).coerceAtLeast(1)
+        call.respond(ShelfQuotesResponse(quotes.public().shuffled().take(count).map { ShelfQuote(it.bookId, it.text) }))
     }
 
     post("/books") {
