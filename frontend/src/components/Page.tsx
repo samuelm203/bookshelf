@@ -1,10 +1,9 @@
-import type { MouseEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { NavLink } from 'react-router'
 import { Pond } from '@/components/Pond'
 import { SchemePicker } from '@/components/SchemePicker'
 import { ApiError, logout } from '@/lib/api'
-import { useBackToShelf } from '@/lib/cover-transition'
 import { useIsOwner } from '@/lib/queries'
 
 /** Frame around every page: a pond with the content on it, and the footer. */
@@ -42,25 +41,19 @@ export function Page({ isHome = false, children }: { isHome?: boolean; children:
 }
 
 function Navigation() {
-  const backToShelf = useBackToShelf()
   return (
     <nav aria-label="Site" className="flex flex-wrap gap-x-6">
-      <NavigationLink to="/" onClick={backToShelf}>
-        Shelf
-      </NavigationLink>
+      <NavigationLink to="/">Shelf</NavigationLink>
       <NavigationLink to="/statistics">Statistics</NavigationLink>
       <NavigationLink to="/books/new">Add book</NavigationLink>
     </nav>
   )
 }
 
-type NavigationLinkProps = { to: string; onClick?: (event: MouseEvent) => void; children: ReactNode }
-
-function NavigationLink({ to, onClick, children }: NavigationLinkProps) {
+function NavigationLink({ to, children }: { to: string; children: ReactNode }) {
   return (
     <NavLink
       to={to}
-      onClick={onClick}
       end
       className="pixel-text flex min-h-11 items-center decoration-3 underline-offset-4 hover:underline aria-[current=page]:font-extrabold aria-[current=page]:underline"
     >

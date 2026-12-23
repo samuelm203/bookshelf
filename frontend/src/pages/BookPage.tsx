@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { BookTabs } from '@/components/BookTabs'
 import { Cover } from '@/components/Cover'
-import { NotesAndQuotesLoss } from '@/components/NotesAndQuotes'
+import { NotesAndQuotes, NotesAndQuotesLoss } from '@/components/NotesAndQuotes'
 import { RemoveCoverButton } from '@/components/RemoveCoverButton'
 import { OwnerPage } from '@/components/OwnerPage'
 import { Notice } from '@/components/Page'
 import { Stars } from '@/components/Rating'
+import { Reads } from '@/components/Reads'
 import { StatusLabel } from '@/components/StatusLabel'
 import {
   AlertDialog,
@@ -21,7 +21,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { ApiError, removeBook, type Book } from '@/lib/api'
-import { useCoverArrival } from '@/lib/cover-transition'
 import { formatYear } from '@/lib/format'
 import { languageName } from '@/lib/languages'
 import { bookQuery, isNotFound, isUnauthorized, shelfQuery, timerQuery, useIsOwner, useTimer } from '@/lib/queries'
@@ -73,7 +72,6 @@ export function BookNotice({ error, retry }: { error: Error; retry: () => void }
 function BookView({ book }: { book: Book }) {
   const isOwner = useIsOwner()
   const { state } = useLocation()
-  useCoverArrival()
   const details: [string, string | number | null][] = [
     ['First published', book.firstPublished && formatYear(book.firstPublished)],
     ['Publisher', book.publisher],
@@ -84,53 +82,55 @@ function BookView({ book }: { book: Book }) {
   const known = details.filter(([, value]) => value !== null)
 
   return (
-    <article
-      data-pond="calm"
-      className="surface-pale outline-vivid mx-auto mt-8 grid max-w-[1240px] shadow-[0.75rem_1.1rem_0_0.75rem_rgb(0_0_0/0.4)] outline-8 sm:outline-12 min-[760px]:min-h-[42rem] min-[760px]:grid-cols-2"
-    >
-      {/* The Book lies open: each page gets darker towards the fold. */}
-      <div className="min-w-0 p-5 sm:p-8 lg:p-12 min-[760px]:shadow-[inset_-2.5rem_0_2rem_-1.5rem_rgb(0_0_0/0.28)]">
-        <div className="flex items-end gap-5 min-[760px]:block">
-          <div className="w-32 shrink-0 min-[760px]:w-[min(15rem,70%)]">
-            <Cover key={book.id} {...book} isStill className="shadow-[0.35rem_0.5rem_0_rgb(0_0_0/0.3)]" />
-          </div>
-          <div className="min-w-0 min-[760px]:mt-8">
-            <h1 className="text-[clamp(2.2rem,4.6vw,4.6rem)] leading-[0.86] text-balance wrap-anywhere">{book.title}</h1>
-            {book.authors.length > 0 && <p className="mt-3 wrap-anywhere">{book.authors.join(', ')}</p>}
-          </div>
+    <article>
+      <div className="mt-8 grid items-end gap-x-[clamp(1.5rem,5vw,5rem)] gap-y-8 sm:grid-cols-[minmax(8rem,17.5rem)_1fr]">
+        <div data-pond="name" className="w-40 sm:w-full">
+          <Cover key={book.id} {...book} />
         </div>
-        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
-          <StatusLabel status={book.status} />
-          {book.rating && <Stars rating={book.rating} />}
+        <div data-pond="calm" className="on-water min-w-0">
+          <h1 className="text-[clamp(3rem,15vw,4.5rem)] leading-[0.84] text-balance wrap-anywhere sm:text-[clamp(3.5rem,8.4vw,8rem)]">
+            {book.title}
+          </h1>
+          {book.authors.length > 0 && <p className="mt-5 text-lg wrap-anywhere">{book.authors.join(', ')}</p>}
+          <div className="mt-3 grid gap-2">
+            <StatusLabel status={book.status} />
+            {book.rating && <Stars rating={book.rating} />}
+          </div>
+          {isOwner && (
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Button asChild>
+                <Link to={`/books/${book.id}/edit`}>Edit</Link>
+              </Button>
+              {book.hasCover && <RemoveCoverButton bookId={book.id} />}
+              <RemoveButton book={book} />
+            </div>
+          )}
+          {/* The form for adding the Book says so when it opens this page. */}
+          {isOwner && !book.hasCover && state?.coverFailed && (
+            <p role="alert" className="mt-5">
+              The book was added, but its cover could not be fetched.
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="mt-14 grid items-start gap-x-[clamp(1.75rem,8vw,8rem)] gap-y-10 lg:grid-cols-2">
+        <div className="min-w-0 lg:col-span-2">
+          <Reads key={book.id} bookId={book.id} title={book.title} />
         </div>
         {known.length > 0 && (
-          <dl aria-label="Details" className="mt-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5">
-            {known.map(([name, value]) => (
-              <div key={name} className="contents">
-                <dt>{name}</dt>
-                <dd className="wrap-anywhere">{value}</dd>
-              </div>
-            ))}
-          </dl>
+          <section data-pond="calm" className="surface-pale p-5 sm:p-7 lg:col-span-2 lg:max-w-1/2">
+            <h2 className="text-[clamp(2.5rem,4.4vw,4.25rem)]">Details</h2>
+            <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5">
+              {known.map(([name, value]) => (
+                <div key={name} className="contents">
+                  <dt>{name}</dt>
+                  <dd className="wrap-anywhere">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         )}
-        {isOwner && (
-          <div className="mt-8 flex flex-wrap gap-2">
-            <Button asChild size="sm" variant="outline">
-              <Link to={`/books/${book.id}/edit`}>Edit</Link>
-            </Button>
-            {book.hasCover && <RemoveCoverButton bookId={book.id} />}
-            <RemoveButton book={book} />
-          </div>
-        )}
-        {/* The form for adding the Book says so when it opens this page. */}
-        {isOwner && !book.hasCover && state?.coverFailed && (
-          <p role="alert" className="mt-5">
-            The book was added, but its cover could not be fetched.
-          </p>
-        )}
-      </div>
-      <div className="min-w-0 border-t-4 border-dashed px-5 pb-8 sm:px-8 lg:px-12 lg:pb-12 min-[760px]:border-0 min-[760px]:shadow-[inset_2.5rem_0_2rem_-1.5rem_rgb(0_0_0/0.28)]">
-        <BookTabs bookId={book.id} title={book.title} />
+        <NotesAndQuotes bookId={book.id} />
       </div>
     </article>
   )
@@ -168,9 +168,7 @@ function RemoveButton({ book }: { book: Book }) {
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button size="sm" variant="outline">
-          Remove
-        </Button>
+        <Button variant="outline">Remove</Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
