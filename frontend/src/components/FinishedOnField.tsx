@@ -10,14 +10,16 @@ type Props = {
   optional?: boolean
   /** Whether a year will do. */
   mayBeYear?: boolean
+  disabled?: boolean
   onChange: (value: FinishedOn) => void
 }
 
-export function FinishedOnField({ id, value: { text, onlyYear }, error, optional, mayBeYear, onChange }: Props) {
+export function FinishedOnField({ id, value: { text, onlyYear }, error, optional, mayBeYear, disabled, onChange }: Props) {
   const label = onlyYear ? 'Finished in' : 'Finished on'
   const input = {
     id,
     required: !optional,
+    disabled,
     value: text,
     'aria-invalid': !!error,
     'aria-describedby': error ? `${id}-error` : undefined,
@@ -48,6 +50,7 @@ export function FinishedOnField({ id, value: { text, onlyYear }, error, optional
           <input
             type="checkbox"
             checked={onlyYear}
+            disabled={disabled}
             // The year of a date is kept, but a year makes no date.
             onChange={(event) => onChange({ text: event.target.checked ? text.slice(0, 4) : '', onlyYear: event.target.checked })}
             className="size-6 accent-current"

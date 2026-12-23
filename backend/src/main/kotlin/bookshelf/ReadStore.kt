@@ -80,6 +80,16 @@ class ReadStore(private val database: Database) {
             ?: ReadChange.Done(read.copy(id = ReadRows.insert { it.set(read) }[ReadRows.id]))
     }
 
+    /**
+     * Records a finished Read of which the start is unknown, unless the Book has one from then already: an entry may be
+     * sent again because its answer was lost. Returns whether there is such a Book.
+     */
+    suspend fun recordOnce(bookId: Long, finishedOn: FinishDate, rating: Int?): Boolean = database.query {
+        if (!bookExists(bookId)) return@query false
+        if (readsOf(bookId).none { it.finishedOn == finishedOn }) insertFinishedRead(bookId, finishedOn, rating)
+        true
+    }
+
     suspend fun setPaused(id: Long, paused: Boolean): ReadChange =
         change(id) { if (it.isOpen) ReadChange.Done(it.copy(paused = paused)) else ReadChange.Conflict }
 
@@ -147,6 +157,11 @@ private fun Read.ifInOrder(): ReadChange = when {
 
 /** For checks inside another store's transaction. */
 fun readWithId(id: Long): Read? = ReadRows.selectAll().where { ReadRows.id eq id }.singleOrNull()?.toRead()
+
+/** For use inside another store's transaction. */
+fun insertFinishedRead(bookId: Long, finishedOn: FinishDate, rating: Int?) {
+    ReadRows.insert { it.set(Read(0, bookId, startedOn = null, finishedOn, rating = rating)) }
+}
 
 private fun readsOf(bookId: Long): List<Read> =
     ReadRows.selectAll().where { ReadRows.bookId eq bookId }.map { it.toRead() }.sortedWith(newestFirst)

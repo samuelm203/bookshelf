@@ -54,12 +54,14 @@ class BookStore(private val database: Database) {
         )
     }
 
-    suspend fun add(details: BookDetails, allowDuplicate: Boolean): SaveResult = saving.withLock {
+    /** Adds a Book. What [also] does with its id happens in the same transaction. */
+    suspend fun add(details: BookDetails, allowDuplicate: Boolean, also: (Long) -> Unit = {}): SaveResult = saving.withLock {
         val duplicates = if (allowDuplicate) emptyList() else duplicatesOf(details)
         if (duplicates.isNotEmpty()) return SaveResult.Duplicates(duplicates)
         database.query {
             val id = BookRows.insert { it.set(details) }[BookRows.id]
             insertAuthors(id, details.authors)
+            also(id)
             SaveResult.Saved(Book(id, details))
         }
     }
@@ -79,7 +81,7 @@ class BookStore(private val database: Database) {
     suspend fun remove(id: Long): Boolean = database.query { BookRows.deleteWhere { BookRows.id eq id } > 0 }
 
     /** Books on the shelf that are probably the same as [details], apart from the Book [except]. */
-    private suspend fun duplicatesOf(details: BookDetails, except: Long? = null): List<Book> =
+    suspend fun duplicatesOf(details: BookDetails, except: Long? = null): List<Book> =
         all().filter { it.id != except && it.details.looksLike(details) }
 }
 

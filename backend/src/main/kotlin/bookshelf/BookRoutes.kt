@@ -130,10 +130,12 @@ private suspend fun ApplicationCall.respondSaved(
     status: HttpStatusCode,
 ) = when (result) {
     is SaveResult.Saved -> respond(status, result.book.toResponse(reads.of(result.book.id), hasCover))
-    is SaveResult.Duplicates ->
-        respond(HttpStatusCode.Conflict, DuplicatesResponse(result.books.map { Duplicate(it.id, it.details.title, it.details.authors) }))
+    is SaveResult.Duplicates -> respondDuplicates(result.books, HttpStatusCode.Conflict)
     SaveResult.NotFound -> respond(HttpStatusCode.NotFound)
 }
+
+suspend fun ApplicationCall.respondDuplicates(books: List<Book>, status: HttpStatusCode) =
+    respond(status, DuplicatesResponse(books.map { Duplicate(it.id, it.details.title, it.details.authors) }))
 
 private fun Book.toResponse(reads: List<Read>, hasCover: Boolean) = with(details) {
     BookResponse(
