@@ -83,6 +83,12 @@ fun toIsbn13(text: String): String? {
     return parseIsbn(isbn.replace(isbnLabel, "")) ?: parseIsbn(isbn.replace(isbnLabelWithKind, ""))
 }
 
+private val almostIsbn = Regex("97[89][0-9]{7,13}|[0-9]{9}[0-9X]")
+
+/** Whether a text can only be meant as an ISBN, but is none. */
+fun isMistypedIsbn(text: String): Boolean =
+    toIsbn13(text) == null && almostIsbn.matches(text.replace(isbnSeparators, "").uppercase().replace(isbnLabel, ""))
+
 private fun parseIsbn(isbn: String): String? = when {
     isbn13.matches(isbn) -> isbn.takeIf { it.last() == checkDigit(it.dropLast(1)) }
     isbn10.matches(isbn) -> {

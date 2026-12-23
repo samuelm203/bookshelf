@@ -24,7 +24,10 @@ import kotlin.test.assertNotEquals
 
 /** The Owner's view of the API. */
 class Owner(private val client: HttpClient, private val session: String) {
-    suspend fun get(path: String): HttpResponse = client.get(path) { json(null) }
+    suspend fun get(path: String, language: String? = null): HttpResponse = client.get(path) {
+        json(null)
+        language?.let { header(HttpHeaders.AcceptLanguage, it) }
+    }
     suspend fun post(path: String, body: String): HttpResponse = client.post(path) { json(body) }
     suspend fun put(path: String, body: String): HttpResponse = client.put(path) { json(body) }
     suspend fun removeCover(id: Long): HttpResponse = client.delete("/api/books/$id/cover") { json(null) }

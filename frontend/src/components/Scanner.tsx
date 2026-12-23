@@ -1,12 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { scan } from '@/lib/camera'
+import { scan, type CameraControls } from '@/lib/camera'
 import { isIsbnBarcode } from '@/lib/isbn'
 
 const instruction = 'Hold the barcode on the back of the book into the picture.'
 
+/** How long the camera may see no barcode before there is a tip, in ms. */
+const PATIENCE = 8000
+
+type ScannerProps = {
+  onScan: (isbn: string) => void
+  onClose: () => void
+  /** The Owner would rather type the ISBN. */
+  onType: () => void
+}
+
 /** Shows the camera and reports the ISBN of each Book whose barcode it sees. */
-export function Scanner({ onScan, onClose }: { onScan: (isbn: string) => void; onClose: () => void }) {
+export function Scanner({ onScan, onClose, onType }: ScannerProps) {
   const video = useRef<HTMLVideoElement>(null)
   const report = useRef(onScan)
   useEffect(() => {
@@ -14,11 +24,25 @@ export function Scanner({ onScan, onClose }: { onScan: (isbn: string) => void; o
   })
   const [problem, setProblem] = useState<string | null>(null)
   const [hint, setHint] = useState(instruction)
+  const [controls, setControls] = useState<CameraControls | null>(null)
+  const [isLit, setIsLit] = useState(false)
+  const [isCloser, setIsCloser] = useState(false)
+  // Counts the barcodes, so that each one starts the wait for the next anew.
+  const [seen, setSeen] = useState(0)
+  const [isStuck, setIsStuck] = useState(false)
+
+  useEffect(() => {
+    if (!controls) return
+    const timer = setTimeout(() => setIsStuck(true), PATIENCE)
+    return () => clearTimeout(timer)
+  }, [controls, seen])
 
   useEffect(() => {
     if (!video.current) return
     const stop = new AbortController()
-    scan(video.current, stop.signal, (barcode) => {
+    const onBarcode = (barcode: string) => {
+      setSeen((count) => count + 1)
+      setIsStuck(false)
       if (isIsbnBarcode(barcode)) {
         // Not every device can.
         navigator.vibrate?.(60)
@@ -27,7 +51,8 @@ export function Scanner({ onScan, onClose }: { onScan: (isbn: string) => void; o
       } else {
         setHint('This is not the barcode of a book. Look for one that starts with 978 or 979.')
       }
-    }).catch((error: unknown) => !stop.signal.aborted && setProblem(cameraProblem(error)))
+    }
+    scan({ video: video.current, stop: stop.signal, onReady: setControls, onBarcode }).catch((error: unknown) => !stop.signal.aborted && setProblem(cameraProblem(error)))
     return () => stop.abort()
   }, [])
 
@@ -44,13 +69,42 @@ export function Scanner({ onScan, onClose }: { onScan: (isbn: string) => void; o
             <div aria-hidden className="border-vivid pointer-events-none absolute inset-x-[12%] inset-y-[28%] border-4" />
           </div>
           <p role="status" className="text-sm">
-            {hint}
+            {isStuck
+              ? `Nothing found yet. Hold the book a hand's width away, flat and without glare${controls?.setLight ? ', or turn on the light' : ''}.`
+              : hint}
           </p>
         </>
       )}
-      <Button type="button" variant="outline" size="sm" onClick={onClose}>
-        {problem ? 'Close' : 'Close camera'}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        {!problem && controls?.setLight && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => controls.setLight?.(!isLit).then(() => setIsLit(!isLit), () => {})}
+          >
+            {isLit ? 'Turn off the light' : 'Turn on the light'}
+          </Button>
+        )}
+        {!problem && controls?.setCloser && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => controls.setCloser?.(!isCloser).then(() => setIsCloser(!isCloser), () => {})}
+          >
+            {isCloser ? 'Zoom out' : 'Zoom in'}
+          </Button>
+        )}
+        {(problem || isStuck) && (
+          <Button type="button" variant="outline" size="sm" onClick={onType}>
+            Type the ISBN
+          </Button>
+        )}
+        <Button type="button" variant="outline" size="sm" onClick={onClose}>
+          {problem ? 'Close' : 'Close camera'}
+        </Button>
+      </div>
     </div>
   )
 }
