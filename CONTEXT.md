@@ -13,8 +13,12 @@ One pass through a Book, which is in progress, paused or finished. Reading a Boo
 _Avoid_: Reading, book status
 
 **Reading Session**:
-A single sitting within a Read, recorded with its date and how far the reader got.
+A single sitting within a Read, recorded with its date, how far the reader got and, if known, how long it took. A sitting past midnight belongs to the day it began.
 _Avoid_: Progress update, log entry
+
+**Timer**:
+The clock that runs while the Owner reads and becomes a Reading Session when stopped. At most one runs at a time.
+_Avoid_: Stopwatch, tracker
 
 **Want to Read**:
 A Book on the shelf that has no Read yet.
@@ -27,6 +31,10 @@ _Avoid_: Score, review
 **Streak**:
 A run of consecutive days that each have at least one Reading Session.
 _Avoid_: Chain, daily goal
+
+**Yearly Goal**:
+How many Reads the Owner wants to finish in one calendar year. Each year has its own.
+_Avoid_: Challenge, target
 
 **Note**:
 The Owner's own thought about a Book, belonging to the Book rather than to one Read.
@@ -41,5 +49,5 @@ The one person whose shelf this is and who alone can change it.
 _Avoid_: User, admin
 
 **Visitor**:
-Anyone looking at the shelf who is not the Owner. Visitors see Books, the status and dates of Reads, and Ratings, but never Reading Sessions, progress, statistics, Notes or Quotes.
+Anyone looking at the shelf who is not the Owner. Visitors see the cover, title and authors of every Book and nothing else, so a Book looks the same to them whether it is read or a Want to Read.
 _Avoid_: Guest, reader
