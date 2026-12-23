@@ -12,17 +12,17 @@ function titleSize(title: string) {
 
 const frame = 'aspect-2/3 w-full shadow-[0.5rem_0.75rem_0_rgb(0_0_0/0.38)]'
 
-type CoverProps = { id: number; title: string; authors: string[]; hasCover: boolean; className?: string }
+type CoverProps = { id: number; title: string; authors: string[]; hasCover: boolean; className?: string; isStill?: boolean }
 
 /**
  * The Book's own cover, or a typographic one, floating on the pond. It is hidden from screen readers, because the title
- * always stands next to it.
+ * always stands next to it. A still one lies on something that does not float.
  */
-export function Cover({ hasCover, className, ...book }: CoverProps) {
+export function Cover({ hasCover, className, isStill, ...book }: CoverProps) {
   const [isBroken, setIsBroken] = useState(false)
   return (
     // The pond moves this element, so it must have no transition or transform of its own.
-    <div data-pond="raft" className="will-change-transform">
+    <div data-pond={isStill ? undefined : 'raft'} className={isStill ? undefined : 'will-change-transform'}>
       {!hasCover || isBroken ? (
         <TypographicCover {...book} className={className} />
       ) : (
@@ -39,7 +39,7 @@ export function Cover({ hasCover, className, ...book }: CoverProps) {
 }
 
 /** Its color depends only on the Book, so it never changes. */
-function TypographicCover({ id, title, authors, className }: Omit<CoverProps, 'hasCover'>) {
+function TypographicCover({ id, title, authors, className }: Omit<CoverProps, 'hasCover' | 'isStill'>) {
   return (
     <div
       aria-hidden

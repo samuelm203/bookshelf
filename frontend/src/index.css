@@ -130,6 +130,23 @@
   image-rendering: pixelated;
 }
 
+/* A page of a Book that was just turned to. */
+.turned-page {
+  transform-origin: left;
+  animation: turn-page 420ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+@keyframes turn-page {
+  from {
+    opacity: 0.2;
+    transform: perspective(1800px) rotateY(-75deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turned-page {
+    animation: none;
+  }
+}
+
 @layer base {
   * {
     border-color: currentColor;

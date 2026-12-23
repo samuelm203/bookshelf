@@ -38,7 +38,9 @@ export function RemoveCoverButton({ bookId }: { bookId: number }) {
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="outline">Remove cover</Button>
+        <Button size="sm" variant="outline">
+          Remove cover
+        </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
