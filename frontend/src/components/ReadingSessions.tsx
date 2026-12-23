@@ -256,7 +256,7 @@ function SessionForm({ bookId, read, session, unit, close }: SessionFormProps) {
       onSubmit={submit}
       noValidate
       aria-label={session ? 'Edit reading session' : 'Log reading'}
-      className="surface-soft grid max-w-md gap-4 p-5"
+      className="surface-pale grid max-w-md gap-4 p-5"
     >
       <Field id={`${id}-date`} label="Date" error={errors.date}>
         <Input

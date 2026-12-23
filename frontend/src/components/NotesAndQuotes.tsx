@@ -23,16 +23,17 @@ const wording = {
   quotes: { title: 'Quotes', one: 'quote', empty: 'No quotes from this book yet.' },
 }
 
-/** The Notes on a Book, which only the Owner sees. */
-export const Notes = ({ bookId }: { bookId: number }) => <Texts kind="notes" bookId={bookId} />
-
-/** The Quotes from a Book, which only the Owner sees here. */
-export const Quotes = ({ bookId }: { bookId: number }) => <Texts kind="quotes" bookId={bookId} />
-
-function Texts({ kind, bookId }: { kind: BookTextKind; bookId: number }) {
+/** The Notes and Quotes on a Book, which only the Owner sees. */
+export function NotesAndQuotes({ bookId }: { bookId: number }) {
   const session = useQuery(sessionQuery).data
   // Logging out clears the session data, and with it any open form.
-  return session && <Section kind={kind} bookId={bookId} isOwner={session.owner} />
+  if (!session) return null
+  return (
+    <>
+      <Section kind="notes" bookId={bookId} isOwner={session.owner} />
+      <Section kind="quotes" bookId={bookId} isOwner={session.owner} />
+    </>
+  )
 }
 
 /** Names the Notes and Quotes that are deleted along with a Book, if it has any. */
@@ -56,9 +57,9 @@ function Section({ kind, bookId, isOwner }: SectionProps) {
 
   if (!isOwner && openForms === 0) return null
   return (
-    <section aria-labelledby={kind} className="max-w-prose">
-      <div>
-        <h2 id={kind} ref={heading} tabIndex={-1} className="sr-only">
+    <section aria-labelledby={kind} data-pond="calm" className="on-water max-w-prose">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h2 id={kind} ref={heading} tabIndex={-1} className="text-[clamp(2.5rem,4.4vw,4.25rem)] outline-none">
           {title}
         </h2>
         {isOwner && form !== 'open' && (
@@ -130,7 +131,7 @@ function Item({ kind, bookId, text, isOwner, setOpenForms, onRemoved }: ItemProp
     <li>
       {kind === 'quotes' ? (
         <figure>
-          <blockquote className="font-heading text-[1.7rem] leading-none font-semibold wrap-anywhere whitespace-pre-wrap before:content-['“'] after:content-['”']">
+          <blockquote className="text-[1.0625rem] wrap-anywhere whitespace-pre-wrap before:content-['“'] after:content-['”']">
             {text.text}
           </blockquote>
           <figcaption className="mt-2 text-sm">{origin}</figcaption>
@@ -214,7 +215,7 @@ function TextForm({ kind, bookId, text, setOpenForms, close }: TextFormProps) {
       ref={form}
       onSubmit={submit}
       aria-label={text ? `Edit ${one}` : `Add ${one}`}
-      className="surface-soft mt-4 grid gap-4 p-5"
+      className="surface-pale mt-4 grid gap-4 p-5 [text-shadow:none]"
     >
       <Field id={`${id}-text`} label={kind === 'quotes' ? 'Quote' : 'Note'} error={fieldErrors.text}>
         <Textarea required autoFocus className="max-h-[60svh] min-h-28" {...field('text')} />
