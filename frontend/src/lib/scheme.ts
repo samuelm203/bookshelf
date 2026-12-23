@@ -2,7 +2,7 @@ export const schemes = ['blue', 'burgundy', 'green', 'rust'] as const
 
 export type Scheme = (typeof schemes)[number]
 
-// index.html reads it as well, before anything is drawn.
+// index.html knows it and the schemes as well, because it sets the scheme before anything is drawn.
 const KEY = 'scheme'
 
 /** The scheme on the page. Without a choice, or with one from another version, it is the first. */

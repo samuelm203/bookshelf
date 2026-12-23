@@ -113,6 +113,23 @@
   @apply font-heading text-2xl leading-tight font-semibold;
 }
 
+/* Calm water over the window until the page comes up from it, see arrival.ts. */
+[data-arriving] body::after,
+.arrival-water {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  width: 100%;
+  height: 100%;
+}
+[data-arriving] body::after {
+  background: var(--deep);
+  content: '';
+}
+.arrival-water {
+  image-rendering: pixelated;
+}
+
 @layer base {
   * {
     border-color: currentColor;

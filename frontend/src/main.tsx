@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import './index.css'
+import { arrive } from '@/arrival'
 import { ScrollToTop } from '@/components/ScrollToTop'
 import { WithTimer } from '@/components/TimerBar'
 import { AddBookPage, EditBookPage } from '@/pages/BookFormPage'
@@ -20,6 +21,8 @@ const queryClient = new QueryClient({
     mutations: { networkMode: 'always' },
   },
 })
+
+void arrive(queryClient)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
