@@ -10,11 +10,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Scanner } from '@/components/Scanner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ApiError, catalogueCoverUrl, type CatalogueBook, type CatalogueResults } from '@/lib/api'
 import { formatYear } from '@/lib/format'
+import { byHand, looksLikeIsbn } from '@/lib/isbn'
 import { languageName } from '@/lib/languages'
 import { catalogueQuery } from '@/lib/queries'
 
@@ -24,13 +26,17 @@ type SearchProps = {
   onChoose: (book: CatalogueBook) => void
   /** Whether the Owner goes on to search for the next Book after choosing one. */
   isRepeated?: boolean
+  /** Takes the ISBN of each Book that is scanned while the camera stays open. Otherwise the first one is searched for. */
+  onScan?: (isbn: string) => void
 }
 
 /** Finds Books in the catalogues by title or ISBN, so that the Owner need not type their details. */
-export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false }: SearchProps) {
+export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false, onScan }: SearchProps) {
   const [text, setText] = useState('')
   const [searched, setSearched] = useState('')
   const search = useQuery(catalogueQuery(searched))
+  const [isScanning, setIsScanning] = useState(false)
+  const scanButton = useRef<HTMLButtonElement>(null)
   // The Book waiting for the Owner's consent stays while the dialog fades out.
   const [wanted, setWanted] = useState<CatalogueBook | null>(null)
   const [isAsking, setIsAsking] = useState(false)
@@ -42,6 +48,13 @@ export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false }: Sea
     const next = text.trim()
     if (next === searched && search.isError) search.refetch()
     setSearched(next)
+  }
+
+  function searchFor(isbn: string) {
+    setIsScanning(false)
+    scanButton.current?.focus()
+    setText(isbn)
+    setSearched(isbn)
   }
 
   function choose(book: CatalogueBook, result: HTMLElement) {
@@ -80,7 +93,26 @@ export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false }: Sea
             Search
           </Button>
         </div>
+        <Button
+          ref={scanButton}
+          type="button"
+          variant="outline"
+          className="mt-2 justify-self-start"
+          aria-expanded={isScanning}
+          onClick={() => setIsScanning(!isScanning)}
+        >
+          {onScan ? 'Scan barcodes' : 'Scan barcode'}
+        </Button>
       </form>
+      {isScanning && (
+        <Scanner
+          onScan={onScan ?? searchFor}
+          onClose={() => {
+            setIsScanning(false)
+            scanButton.current?.focus()
+          }}
+        />
+      )}
       <div role="status" className="mt-4 empty:hidden">
         {search.isFetching && <p>Searching…</p>}
         {!search.isFetching && search.data && <Outcome results={search.data} isRepeated={isRepeated} />}
@@ -95,6 +127,16 @@ export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false }: Sea
           ))}
         </ul>
       )}
+      {!search.isFetching && search.data?.results.length === 0 && looksLikeIsbn(searched) && (
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-4"
+          onClick={(event) => choose(byHand(searched), event.currentTarget)}
+        >
+          Enter it by hand with this ISBN
+        </Button>
+      )}
       <AlertDialog open={isAsking} onOpenChange={setIsAsking}>
         <AlertDialogContent
           onCloseAutoFocus={(event) => {
@@ -108,7 +150,8 @@ export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false }: Sea
           <AlertDialogHeader>
             <AlertDialogTitle>Replace what you entered?</AlertDialogTitle>
             <AlertDialogDescription className="wrap-anywhere">
-              The details of “{wanted?.details.title}” take the place of everything in the form.
+              {wanted?.details.title ? `The details of “${wanted.details.title}” take` : 'The ISBN takes'} the place of everything
+              in the form.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

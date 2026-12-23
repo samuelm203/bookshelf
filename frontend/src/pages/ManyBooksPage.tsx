@@ -7,9 +7,12 @@ import { OwnerPage } from '@/components/OwnerPage'
 import { PageHeading } from '@/components/Page'
 import { RatingInput } from '@/components/Rating'
 import { Button } from '@/components/ui/button'
-import { ApiError, findDuplicates, saveEntry, type CatalogueBook } from '@/lib/api'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { ApiError, findDuplicates, saveEntry, type BookDetails, type CatalogueBook } from '@/lib/api'
 import { isSameBook, toEntry, useEntries, type Entry } from '@/lib/entries'
-import { shelfQuery } from '@/lib/queries'
+import { byHand } from '@/lib/isbn'
+import { catalogueQuery, shelfQuery } from '@/lib/queries'
 
 /** Collects one Book after another and adds them all at once. */
 export function ManyBooksPage() {
@@ -22,12 +25,13 @@ export function ManyBooksPage() {
 
 function ManyBooks() {
   const { entries, add, change, remove } = useEntries()
+  const queryClient = useQueryClient()
   const [message, setMessage] = useState('')
   const list = useRef<HTMLFormElement>(null)
   const { save, saving, problem } = useSaveEntries(change, remove, setMessage)
 
   function choose(book: CatalogueBook) {
-    const { title } = book.details
+    const title = nameOf(book.details)
     if (entries.some((entry) => isSameBook(entry.details, book.details))) {
       setMessage(`“${title}” is on your list already.`)
       return
@@ -35,11 +39,42 @@ function ManyBooks() {
     const entry = toEntry(book)
     add(entry)
     setMessage(`“${title}” is on your list.`)
-    findDuplicates(book.details).then(
-      ([onShelf]) => onShelf && change(entry.key, { onShelf }),
+    pointOut(entry.key, book.details)
+  }
+
+  function pointOut(key: string, details: BookDetails) {
+    findDuplicates(details).then(
+      ([onShelf]) => onShelf && change(key, { onShelf }),
       // Saving checks it again.
       () => {},
     )
+  }
+
+  function collect(isbn: string) {
+    if (entries.some(({ details }) => details.isbn === isbn)) {
+      setMessage(`${isbn} is on your list already.`)
+      return
+    }
+    const entry = toEntry(byHand(isbn))
+    add(entry)
+    setMessage(`${isbn} is on your list.`)
+    void lookUp(entry.key, isbn)
+  }
+
+  /** Fills in what the catalogues know. The ISBN stays that of the Owner's copy. */
+  async function lookUp(key: string, isbn: string) {
+    change(key, { lookup: 'searching' })
+    try {
+      const { results, incomplete } = await queryClient.fetchQuery(catalogueQuery(isbn))
+      const found = results.at(0)
+      if (!found) return change(key, { lookup: incomplete ? 'failed' : 'unknown' })
+      const details = { ...found.details, isbn }
+      change(key, { details, cover: found.cover, lookup: null })
+      setMessage(`“${details.title}” is on your list.`)
+      pointOut(key, details)
+    } catch {
+      change(key, { lookup: 'failed' })
+    }
   }
 
   function submit(event: FormEvent) {
@@ -57,10 +92,10 @@ function ManyBooks() {
     <>
       <PageHeading>Add many books</PageHeading>
       <div className="max-w-3xl">
-        <CatalogueSearch asksFirst={false} isRepeated onChoose={choose} />
+        <CatalogueSearch asksFirst={false} isRepeated onChoose={choose} onScan={collect} />
         <div data-pond="calm" className="on-water mt-7 w-max max-w-full">
           <p role="status" className="wrap-anywhere">
-            {message || (entries.length === 0 && 'Search for books, and they are collected here until you save them.')}
+            {message || (entries.length === 0 && 'Scan or search for books, and they are collected here until you save them.')}
           </p>
           {entries.length === 0 && message && (
             <p className="mt-2">
@@ -81,9 +116,10 @@ function ManyBooks() {
                   entry={entry}
                   disabled={saving !== null}
                   onChange={(changes) => change(entry.key, { ...changes, problem: null, errors: {} })}
+                  onLookUp={() => entry.details.isbn && lookUp(entry.key, entry.details.isbn)}
                   onRemove={() => {
                     remove(entry.key)
-                    setMessage(`“${entry.details.title}” is off your list.`)
+                    setMessage(`“${nameOf(entry.details)}” is off your list.`)
                     list.current?.querySelector<HTMLElement>('[type=submit]')?.focus()
                   }}
                 />
@@ -95,7 +131,7 @@ function ManyBooks() {
                   {problem}
                 </p>
               )}
-              <Button type="submit" disabled={saving !== null}>
+              <Button type="submit" disabled={saving !== null || entries.some(({ lookup }) => lookup === 'searching')}>
                 {saving ?? (entries.length === 1 ? 'Save 1 book' : `Save ${entries.length} books`)}
               </Button>
             </div>
@@ -108,18 +144,39 @@ function ManyBooks() {
 
 const finishedId = (key: string) => `finished-${key}`
 
-type EntryRowProps = { entry: Entry; disabled: boolean; onChange: (changes: Partial<Entry>) => void; onRemove: () => void }
+/** What to call a Book whose title may still be missing. */
+const nameOf = ({ title, isbn }: BookDetails) => title || isbn || 'This book'
 
-function EntryRow({ entry, disabled, onChange, onRemove }: EntryRowProps) {
-  const { key, details, cover, finishedOn, rating, onShelf, problem, errors } = entry
+type EntryRowProps = {
+  entry: Entry
+  disabled: boolean
+  onChange: (changes: Partial<Entry>) => void
+  onLookUp: () => void
+  onRemove: () => void
+}
+
+function EntryRow({ entry, disabled, onChange, onLookUp, onRemove }: EntryRowProps) {
+  const { key, details, cover, finishedOn, rating, onShelf, lookup, problem, errors } = entry
   return (
     <li className="flex gap-4 py-5">
       <Thumbnail key={cover} cover={cover} />
       <div className="grid min-w-0 flex-1 gap-3">
         <div className="wrap-anywhere">
-          <h3 className="text-3xl">{details.title}</h3>
-          {details.authors.length > 0 && <p className="text-sm">{details.authors.join(', ')}</p>}
+          <h3 className="text-3xl">{nameOf(details)}</h3>
+          {!lookup && details.authors.length > 0 && <p className="text-sm">{details.authors.join(', ')}</p>}
+          {lookup === 'searching' && <p className="text-sm">Looking it up…</p>}
         </div>
+        {lookup === 'failed' && (
+          <div className="grid justify-items-start gap-3">
+            <p className="problem">The catalogues could not be reached.</p>
+            <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={onLookUp}>
+              Look it up again
+            </Button>
+          </div>
+        )}
+        {(lookup === 'failed' || lookup === 'unknown') && (
+          <ByHand entry={entry} disabled={disabled} onChange={(changes) => onChange({ details: { ...details, ...changes } })} />
+        )}
         {onShelf && (
           <p className="border-l-[12px] pl-3 text-sm">
             <Link to={`/books/${onShelf.id}`} target="_blank" className="underline underline-offset-4">
@@ -140,7 +197,7 @@ function EntryRow({ entry, disabled, onChange, onRemove }: EntryRowProps) {
         {finishedOn.text && (
           <RatingInput
             name={`rating-${key}`}
-            context={`of ${details.title}`}
+            context={`of ${nameOf(details)}`}
             rating={rating}
             disabled={disabled}
             onChange={(value) => onChange({ rating: value })}
@@ -157,13 +214,50 @@ function EntryRow({ entry, disabled, onChange, onRemove }: EntryRowProps) {
           variant="outline"
           className="justify-self-start"
           disabled={disabled}
-          aria-label={`Remove ${details.title} from the list`}
+          aria-label={`Remove ${nameOf(details)} from the list`}
           onClick={onRemove}
         >
           Remove
         </Button>
       </div>
     </li>
+  )
+}
+
+type ByHandProps = { entry: Entry; disabled: boolean; onChange: (changes: Partial<BookDetails>) => void }
+
+/** Title and author of a Book that no catalogue knows. */
+function ByHand({ entry: { key, details, lookup, errors }, disabled, onChange }: ByHandProps) {
+  return (
+    <>
+      {lookup === 'unknown' && <p className="text-sm">No catalogue knows this ISBN, so enter the book by hand.</p>}
+      <div className="grid gap-2">
+        <Label htmlFor={`title-${key}`}>Title</Label>
+        <Input
+          id={`title-${key}`}
+          required
+          value={details.title}
+          disabled={disabled}
+          onChange={(event) => onChange({ title: event.target.value })}
+          aria-invalid={!!errors.title}
+          aria-describedby={errors.title ? `title-${key}-error` : undefined}
+        />
+        {errors.title && (
+          <p id={`title-${key}-error`} role="alert" className="problem">
+            {errors.title}
+          </p>
+        )}
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor={`author-${key}`}>Author (optional)</Label>
+        <Input
+          id={`author-${key}`}
+          value={details.authors[0] ?? ''}
+          disabled={disabled}
+          onChange={(event) => onChange({ authors: [event.target.value] })}
+        />
+      </div>
+    </>
   )
 }
 
@@ -230,8 +324,8 @@ function whatWentWrong(error: ApiError): Partial<Entry> {
   if (status === 409) return { onShelf: duplicates[0], problem: 'This is on the shelf already. Save again to add only the read.' }
   if (status === 404) return { onShelf: null, problem: 'This is no longer on the shelf. Save again to add it anew.' }
   if (status === 400) {
-    const { finishedOn, ...others } = fieldErrors
-    return { errors: { finishedOn }, problem: Object.values(others)[0] ?? null }
+    const { finishedOn, title, ...others } = fieldErrors
+    return { errors: { finishedOn, title }, problem: Object.values(others)[0] ?? null }
   }
   return { problem: 'Saving failed. Try again.' }
 }

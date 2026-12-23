@@ -12,6 +12,8 @@ export type Entry = {
   rating: number | null
   /** The same Book on the shelf, which then only gets another Read. */
   onShelf: Duplicate | null
+  /** How far the search for a scanned ISBN got. What is not found is typed by hand. */
+  lookup: 'searching' | 'failed' | 'unknown' | null
   /** Why saving it failed. */
   problem: string | null
   errors: FieldErrors
@@ -24,13 +26,14 @@ export const toEntry = ({ details, cover }: CatalogueBook): Entry => ({
   finishedOn: toFinishedOn(null),
   rating: null,
   onShelf: null,
+  lookup: details.title ? null : 'unknown',
   problem: null,
   errors: {},
 })
 
 export function isSameBook(one: BookDetails, other: BookDetails): boolean {
   if (one.isbn && other.isbn) return one.isbn === other.isbn
-  return one.title === other.title && one.authors.join() === other.authors.join()
+  return one.title !== '' && one.title === other.title && one.authors.join() === other.authors.join()
 }
 
 const KEY = 'entries'
@@ -38,7 +41,9 @@ const KEY = 'entries'
 function stored(): Entry[] {
   try {
     const entries: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]')
-    return Array.isArray(entries) ? entries : []
+    if (!Array.isArray(entries)) return []
+    // A search does not go on after the page was left.
+    return entries.map((entry: Entry) => (entry.lookup === 'searching' ? { ...entry, lookup: 'failed' } : entry))
   } catch {
     return []
   }
