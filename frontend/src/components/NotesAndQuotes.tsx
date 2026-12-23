@@ -16,7 +16,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError, removeBookText, saveBookText, setQuotePublic, type BookText, type BookTextDetails, type BookTextKind } from '@/lib/api'
 import { formatDate, today } from '@/lib/format'
-import { bookTextsQuery, sessionQuery, shelfQuotesQuery, useBookTexts } from '@/lib/queries'
+import { allTextsQuery, bookTextsQuery, sessionQuery, shelfQuotesQuery, useBookTexts } from '@/lib/queries'
 
 const wording = {
   notes: { title: 'Notes', one: 'note', empty: 'No notes on this book yet.' },
@@ -263,7 +263,7 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
 }
 
 /** Shows a Quote to everyone on the shelf, or takes it back. */
-function PublicButton({ bookId, quote }: { bookId: number; quote: BookText }) {
+export function PublicButton({ bookId, quote }: { bookId: number; quote: BookText }) {
   const queryClient = useQueryClient()
   const mutation = useMutation({
     mutationFn: () => setQuotePublic(bookId, quote.id, !quote.isPublic),
@@ -353,7 +353,10 @@ function DeleteButton({ kind, bookId, text, onRemoved }: Omit<ItemProps, 'isOwne
 async function refreshTexts(queryClient: QueryClient, kind: BookTextKind, bookId: number) {
   // The shelf chooses anew, as it may show a Quote that has changed.
   if (kind === 'quotes') queryClient.removeQueries({ queryKey: shelfQuotesQuery.queryKey })
-  await queryClient.invalidateQueries({ queryKey: bookTextsQuery(kind, bookId).queryKey })
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: bookTextsQuery(kind, bookId).queryKey }),
+    queryClient.invalidateQueries({ queryKey: allTextsQuery.queryKey }),
+  ])
 }
 
 const isUnauthorized = (error: Error) => error instanceof ApiError && error.status === 401

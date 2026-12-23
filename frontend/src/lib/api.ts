@@ -59,6 +59,9 @@ export type BookText = BookTextDetails & { id: number; isPublic?: boolean }
 /** Which of the two a text is, as in the API's paths. */
 export type BookTextKind = 'notes' | 'quotes'
 
+/** A Note or a Quote together with the Book it belongs to. */
+export type TextOfBook = BookText & { kind: BookTextKind; bookId: number; title: string; authors: string[] }
+
 export type FieldErrors = Partial<Record<keyof BookDetails | keyof ReadDates | keyof BookTextDetails | keyof ReadingSessionDetails | 'rating' | 'books' | 'q', string>>
 
 export class ApiError extends Error {
@@ -243,6 +246,12 @@ export async function deleteRead(id: number, discardTimer: boolean): Promise<voi
 export async function getBookTexts(kind: BookTextKind, bookId: number): Promise<BookText[]> {
   const body: Record<BookTextKind, BookText[]> = await (await request(`/books/${bookId}/${kind}`)).json()
   return body[kind]
+}
+
+/** The Notes and Quotes of all Books, newest first. Only the Owner may ask for them. */
+export async function getAllTexts(): Promise<TextOfBook[]> {
+  const body: { texts: TextOfBook[] } = await (await request('/notes-and-quotes')).json()
+  return body.texts
 }
 
 /** Adds a Note or Quote, or replaces the one with the given id. */

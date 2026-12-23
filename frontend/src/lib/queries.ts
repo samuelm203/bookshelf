@@ -1,6 +1,7 @@
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ApiError,
+  getAllTexts,
   getBook,
   getBookTexts,
   getGoals,
@@ -47,6 +48,14 @@ export const bookTextsQuery = (kind: BookTextKind, bookId: number) =>
     gcTime: 0,
     retry,
   })
+
+export const allTextsQuery = queryOptions({
+  queryKey: ['all-texts'],
+  queryFn: getAllTexts,
+  // They are edited on other pages, so they are loaded anew each time.
+  gcTime: 0,
+  retry,
+})
 
 /** The Notes or Quotes of a Book, for use in what only the Owner sees. */
 export function useBookTexts(kind: BookTextKind, bookId: number) {
