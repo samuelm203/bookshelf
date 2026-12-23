@@ -19,7 +19,7 @@ import kotlin.test.assertFalse
 class ServerTest {
     private fun withFrontend(directory: Path): Path = directory.resolve("frontend").also {
         it.resolve("assets").createDirectories().resolve("app.js").writeText("app")
-        it.resolve("index.html").writeText("<title>Bookshelf</title>")
+        it.resolve("index.html").writeText("<title>bookshelf</title>")
         directory.resolve("secret.txt").writeText("secret")
     }
 
@@ -32,8 +32,8 @@ class ServerTest {
     fun `the frontend is served, and its own routes load it too`() =
         bookshelfTest(configure = { copy(frontend = withFrontend(it)) }) {
             assertEquals("app", client.get("/assets/app.js").bodyAsText())
-            assertEquals("<title>Bookshelf</title>", client.get("/").bodyAsText())
-            assertEquals("<title>Bookshelf</title>", client.get("/login").bodyAsText())
+            assertEquals("<title>bookshelf</title>", client.get("/").bodyAsText())
+            assertEquals("<title>bookshelf</title>", client.get("/login").bodyAsText())
         }
 
     @Test

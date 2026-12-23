@@ -19,7 +19,7 @@ export function Page({ isHome = false, children }: { isHome?: boolean; children:
               data-pond="calm"
               className="text-vivid w-max max-w-full pb-[0.12em] text-[clamp(4.5rem,21vw,6rem)] leading-[0.72] sm:text-[clamp(6rem,15vw,14.5rem)]"
             >
-              Bookshelf
+              bookshelf
             </h1>
             <div data-pond="calm" className="on-water mt-6 flex flex-wrap items-center justify-between gap-x-10 gap-y-2">
               <p>The books on my shelf, in alphabetical order.</p>
@@ -28,7 +28,7 @@ export function Page({ isHome = false, children }: { isHome?: boolean; children:
           </>
         ) : (
           <div data-pond="calm" className="on-water w-max max-w-full">
-            {isOwner ? <Navigation /> : <NavigationLink to="/">Bookshelf</NavigationLink>}
+            {isOwner ? <Navigation /> : <NavigationLink to="/">bookshelf</NavigationLink>}
           </div>
         )}
         {children}

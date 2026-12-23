@@ -123,7 +123,7 @@ class Catalogues(engine: HttpClientEngine, googleKey: String?, private val timeo
 
     private suspend fun <T> get(url: String, headers: Map<String, String>, read: suspend (HttpResponse) -> T): T =
         http.prepareGet(url) {
-            header(HttpHeaders.UserAgent, "Bookshelf")
+            header(HttpHeaders.UserAgent, "bookshelf")
             headers.forEach { (name, value) -> header(name, value) }
         }.execute { read(it) }
 

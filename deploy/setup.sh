@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Turns a fresh Ubuntu server into the Bookshelf server. Safe to run again.
+# Turns a fresh Ubuntu server into the bookshelf server. Safe to run again.
 #   sudo bash setup.sh bookshelf.example.com
 set -euo pipefail
 
@@ -39,4 +39,4 @@ grep -q '^BOOKSHELF_PASSWORD_HASH=' "$SETTINGS" || "$REPO_DIR/deploy/set-passwor
 compose up -d
 wait_until_healthy
 echo "$commit" >"$DATA_DIR/.deployed"
-echo "Bookshelf is running at https://$domain"
+echo "bookshelf is running at https://$domain"

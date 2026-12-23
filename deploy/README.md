@@ -1,6 +1,6 @@
 # The server
 
-Bookshelf runs at <https://bookshelf.samuelming.ch> on a free Oracle Cloud server, see
+bookshelf runs at <https://bookshelf.samuelming.ch> on a free Oracle Cloud server, see
 [ADR 0003](../docs/adr/0003-host-on-an-oracle-free-server.md). Two containers run there: the app, and Caddy, which
 serves HTTPS and fetches the certificate by itself.
 
@@ -32,7 +32,7 @@ against their current pages. Names may differ slightly.
    ssh -i <private-key-file> ubuntu@<public-ip>
    ```
 
-   Then run these two commands. The second takes a few minutes and asks for your password for Bookshelf:
+   Then run these two commands. The second takes a few minutes and asks for your password for bookshelf:
 
    ```bash
    curl -fsSLO https://raw.githubusercontent.com/samuelm203/bookshelf/main/deploy/setup.sh

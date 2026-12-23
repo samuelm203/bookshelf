@@ -1,5 +1,5 @@
 [Unit]
-Description=Back up and update Bookshelf every night
+Description=Back up and update bookshelf every night
 
 [Timer]
 OnCalendar=*-*-* 03:17

@@ -54,7 +54,7 @@ class CoverTest {
             // It was fetched once, from the fixed address.
             val request = fake.requests.single()
             assertEquals("https://covers.openlibrary.org/b/id/77-L.jpg?default=false", request.url.toString())
-            assertEquals("Bookshelf", request.headers[HttpHeaders.UserAgent])
+            assertEquals("bookshelf", request.headers[HttpHeaders.UserAgent])
         }
     }
 

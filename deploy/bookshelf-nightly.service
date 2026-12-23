@@ -1,5 +1,5 @@
 [Unit]
-Description=Back up and update Bookshelf
+Description=Back up and update bookshelf
 After=docker.service network-online.target
 Wants=network-online.target
 Requires=docker.service
