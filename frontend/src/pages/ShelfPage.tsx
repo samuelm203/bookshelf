@@ -10,22 +10,14 @@ import { shelfQuery } from '@/lib/queries'
 
 export function ShelfPage() {
   const shelf = useQuery(shelfQuery)
-  const addBook = (
-    <Button asChild>
-      <Link to="/books/new">Add book</Link>
-    </Button>
-  )
-
   return (
-    <Page isHome actions={addBook}>
+    <Page isHome>
       {shelf.data ? (
         <Books books={shelf.data.books} />
       ) : (
         shelf.isError && (
           <Notice title="The shelf could not be loaded">
-            <Button variant="outline" onClick={() => shelf.refetch()}>
-              Try again
-            </Button>
+            <Button onClick={() => shelf.refetch()}>Try again</Button>
           </Notice>
         )
       )}
@@ -36,15 +28,13 @@ export function ShelfPage() {
 function Books({ books }: { books: ShelfBook[] }) {
   if (books.length === 0) return <EmptyShelf />
   return (
-    <ul className="grid grid-cols-2 gap-x-6 gap-y-10 pt-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+    <ul className="mt-[clamp(3rem,6vw,5.5rem)] grid grid-cols-2 gap-x-[clamp(1.75rem,6.5vw,7rem)] gap-y-[clamp(3rem,6vw,6rem)] min-[560px]:grid-cols-3 min-[1000px]:grid-cols-4 min-[1600px]:grid-cols-5 min-[2100px]:grid-cols-6">
       {books.map((book) => (
-        <li key={book.id}>
+        <li key={book.id} data-pond="name" className="min-w-0 even:translate-y-[clamp(1.25rem,3vw,2.75rem)]">
           {/* Only the Owner is told the status, and only the Owner can open a Book. */}
           {book.status ? (
-            <Link to={`/books/${book.id}`} className="group block rounded-sm outline-offset-8">
+            <Link to={`/books/${book.id}`} className="group block outline-offset-8">
               <Tile book={book} />
-              <StatusLabel status={book.status} />
-              {book.rating && <Stars rating={book.rating} />}
             </Link>
           ) : (
             <Tile book={book} />
@@ -55,23 +45,28 @@ function Books({ books }: { books: ShelfBook[] }) {
   )
 }
 
-/** What everyone sees of a Book. */
 function Tile({ book }: { book: ShelfBook }) {
   return (
     <>
-      <Cover {...book} className="transition-transform group-hover:-translate-y-1 motion-reduce:transform-none" />
-      <p className="font-heading mt-4 line-clamp-2 text-lg leading-snug wrap-anywhere">{book.title}</p>
-      <p className="line-clamp-2 text-sm wrap-anywhere">{book.authors.join(', ')}</p>
+      <Cover {...book} className="transition-transform duration-300 group-hover:-translate-y-1.5 motion-reduce:transition-none" />
+      {/* Koi swim below this as well, so it covers the water. */}
+      <div className="surface-deep mt-5 -ml-2 grid w-fit max-w-[calc(100%+0.5rem)] gap-1.5 px-2 py-1.5">
+        <h2 className="line-clamp-3 text-[clamp(1.75rem,2.4vw,2.4rem)] leading-[0.95] wrap-anywhere group-hover:underline">
+          {book.title}
+        </h2>
+        {book.authors.length > 0 && <p className="line-clamp-2 text-sm wrap-anywhere">{book.authors.join(', ')}</p>}
+        {book.status && <StatusLabel status={book.status} />}
+        {book.rating && <Stars rating={book.rating} />}
+      </div>
     </>
   )
 }
 
 function EmptyShelf() {
   return (
-    <div className="m-auto w-full max-w-md text-center">
-      <div aria-hidden className="mx-auto h-28 w-56 border-x border-b-4 border-foreground/25" />
-      <p className="font-heading mt-8 text-2xl">The shelf is still empty</p>
-      <p className="text-muted-foreground mt-2 text-balance">Books will appear here once the first one is added.</p>
+    <div data-pond="calm" className="on-water mt-20 w-max max-w-full">
+      <p className="font-heading text-5xl leading-[0.9] font-bold">The shelf is still empty</p>
+      <p className="mt-4">Books will appear here once the first one is added.</p>
     </div>
   )
 }

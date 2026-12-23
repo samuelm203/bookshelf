@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { Star } from 'lucide-react'
+import { PixelStar } from '@/components/PixelStar'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -7,14 +7,12 @@ const choices = [1, 2, 3, 4, 5]
 
 const starName = (stars: number) => (stars === 1 ? '1 star' : `${stars} stars`)
 
-const starClass = (filled: boolean) => (filled ? 'fill-current text-primary' : 'text-muted-foreground')
-
 /** A Rating to look at. */
 export function Stars({ rating, className }: { rating: number; className?: string }) {
   return (
-    <span role="img" aria-label={`Rated ${rating} out of 5 stars`} className={cn('flex gap-0.5', className)}>
+    <span role="img" aria-label={`Rated ${rating} out of 5 stars`} className={cn('flex gap-1', className)}>
       {choices.map((stars) => (
-        <Star key={stars} aria-hidden className={cn('size-4', starClass(stars <= rating))} />
+        <PixelStar key={stars} isFilled={stars <= rating} className="size-3.5" />
       ))}
     </span>
   )
@@ -37,12 +35,9 @@ export function RatingInput({ name, context, rating, onChange }: RatingInputProp
     <div className="mt-2 flex flex-wrap items-center gap-x-3">
       <fieldset>
         <legend className="sr-only">Rating {context}</legend>
-        <div className="-ml-1.5 flex">
+        <div className="-ml-2.5 flex">
           {choices.map((stars) => (
-            <label
-              key={stars}
-              className="has-focus-visible:ring-ring/50 relative cursor-pointer rounded-md p-1.5 has-focus-visible:ring-3"
-            >
+            <label key={stars} className="relative cursor-pointer p-2.5 has-focus-visible:outline-3">
               <input
                 ref={stars === 1 ? first : undefined}
                 type="radio"
@@ -53,7 +48,7 @@ export function RatingInput({ name, context, rating, onChange }: RatingInputProp
                 // Covers the star, so that it takes the clicks without being seen.
                 className="absolute inset-0 cursor-pointer opacity-0"
               />
-              <Star aria-hidden className={cn('size-6', starClass(rating !== null && stars <= rating))} />
+              <PixelStar isFilled={rating !== null && stars <= rating} className="size-6" />
               <span className="sr-only">{starName(stars)}</span>
             </label>
           ))}

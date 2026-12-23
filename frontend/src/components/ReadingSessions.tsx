@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ProgressBar } from '@/components/ProgressBar'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -71,7 +72,7 @@ export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }
     return (
       sessions.isError && (
         <div role="alert" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <p className="text-destructive text-sm">{loadError(sessions.error)}</p>
+          <p className="problem">{loadError(sessions.error)}</p>
           <Button variant="outline" size="sm" onClick={() => sessions.refetch()}>
             Try again
           </Button>
@@ -81,18 +82,20 @@ export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }
   }
   const list = sessions.data
   const latest = list.at(0)
+  const progress = latest?.percentage ?? latest?.atPercentage
   const canAdd = read.status !== 'finished'
 
   return (
     <div className="mt-4 grid gap-3">
       {latest && (
         <p>
-          <span className="font-heading text-xl">{capitalised(positionText(latest))}</span>{' '}
-          <span className="text-muted-foreground text-sm">
+          <span className="font-heading mr-2 text-3xl leading-none font-bold">{capitalised(positionText(latest))}</span>{' '}
+          <span className="text-sm">
             as of <time dateTime={latest.date}>{formatDate(latest.date)}</time>
           </span>
         </p>
       )}
+      {read.status !== 'finished' && progress != null && <ProgressBar percentage={progress} />}
       {form === 'add' || (form && list.some(({ id }) => id === form.id)) ? (
         <SessionForm
           key={form === 'add' ? 'add' : form.id}
@@ -104,24 +107,27 @@ export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }
         />
       ) : (
         canAdd && (
-          <Button ref={addButton} size="sm" variant="secondary" className="justify-self-start" onClick={() => open('add')}>
+          <Button ref={addButton} size="sm" variant="outline" className="justify-self-start" onClick={() => open('add')}>
             Log reading
           </Button>
         )
       )}
       {list.length > 0 && (
         <details open={listOpen} onToggle={(event) => setListOpen(event.currentTarget.open)}>
-          <summary ref={summary} className="cursor-pointer text-sm underline-offset-4 hover:underline">
+          <summary
+            ref={summary}
+            className="flex min-h-11 w-fit items-center underline decoration-2 underline-offset-4 hover:decoration-4"
+          >
             {list.length === 1 ? '1 reading session' : `${list.length} reading sessions`}
           </summary>
-          <ul className="mt-2 divide-y border-y">
+          <ul className="mt-2 divide-y-2 divide-current/35">
             {list.map((session) => (
-              <li key={session.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 text-sm">
+              <li key={session.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 text-sm">
                 <div>
                   <p>
                     <time dateTime={session.date}>{formatDate(session.date)}</time>
                   </p>
-                  <p className="text-muted-foreground">
+                  <p>
                     {capitalised(positionText(session))}
                     {session.pagesRead !== null && ` · ${pagesText(session.pagesRead)}`}
                   </p>
@@ -150,7 +156,7 @@ export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }
         </details>
       )}
       {edit.isError && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="problem">
           {loadError(edit.error)}
         </p>
       )}
@@ -249,7 +255,7 @@ function SessionForm({ bookId, read, session, unit, close }: SessionFormProps) {
       onSubmit={submit}
       noValidate
       aria-label={session ? 'Edit reading session' : 'Log reading'}
-      className="bg-card grid max-w-md gap-4 rounded-lg border p-4"
+      className="surface-pale grid max-w-md gap-4 p-5"
     >
       <Field id={`${id}-date`} label="Date" error={errors.date}>
         <Input
@@ -265,11 +271,7 @@ function SessionForm({ bookId, read, session, unit, close }: SessionFormProps) {
         />
       </Field>
       <div className="grid grid-cols-[1fr_auto] items-start gap-4">
-        <Field
-          id={`${id}-reached`}
-          label={entries.unit === 'page' ? 'Page reached' : 'Percent reached'}
-          error={reachedError}
-        >
+        <Field id={`${id}-reached`} label={entries.unit === 'page' ? 'Page reached' : 'Percent reached'} error={reachedError}>
           <Input
             type="number"
             inputMode="numeric"
@@ -297,7 +299,7 @@ function SessionForm({ bookId, read, session, unit, close }: SessionFormProps) {
         </div>
       </div>
       {mutation.isError && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="problem">
           {saveError(mutation.error)}
         </p>
       )}
@@ -328,7 +330,7 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
       <Label htmlFor={id}>{label}</Label>
       {children}
       {error && (
-        <p id={`${id}-error`} className="text-destructive text-sm">
+        <p id={`${id}-error`} className="problem">
           {error}
         </p>
       )}
@@ -362,7 +364,7 @@ function DeleteSession({ bookId, readId, session, onRemoved }: DeleteProps) {
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button size="sm" variant="destructive" aria-label={`Delete reading session from ${formatDate(session.date)}`}>
+        <Button size="sm" variant="outline" aria-label={`Delete reading session from ${formatDate(session.date)}`}>
           Delete
         </Button>
       </AlertDialogTrigger>
@@ -378,7 +380,7 @@ function DeleteSession({ bookId, readId, session, onRemoved }: DeleteProps) {
             {capitalised(positionText(session))} on {formatDate(session.date)}.
           </AlertDialogDescription>
           {mutation.isError && (
-            <p role="alert" className="text-destructive text-sm">
+            <p role="alert" className="problem">
               {statusOf(mutation.error) === 401
                 ? 'Your session has ended. Log in again to delete the session.'
                 : 'Deleting the session failed. Try again.'}
@@ -387,7 +389,7 @@ function DeleteSession({ bookId, readId, session, onRemoved }: DeleteProps) {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep session</AlertDialogCancel>
-          <Button variant="destructive" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+          <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
             Delete session
           </Button>
         </AlertDialogFooter>

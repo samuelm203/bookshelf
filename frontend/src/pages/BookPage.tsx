@@ -82,43 +82,54 @@ function BookView({ book }: { book: Book }) {
   const known = details.filter(([, value]) => value !== null)
 
   return (
-    <article className="grid gap-8 pt-4 sm:grid-cols-[14rem_1fr] sm:gap-12">
-      <div className="w-40 sm:w-full">
-        <Cover key={book.id} {...book} />
-        {/* The form for adding the Book says so when it opens this page. */}
-        {isOwner && !book.hasCover && state?.coverFailed && (
-          <p role="alert" className="mt-3 text-sm">
-            The book was added, but its cover could not be fetched.
-          </p>
-        )}
-        {isOwner && book.hasCover && <RemoveCoverButton bookId={book.id} />}
+    <article>
+      <div className="mt-8 grid items-end gap-x-[clamp(1.5rem,5vw,5rem)] gap-y-8 sm:grid-cols-[minmax(8rem,17.5rem)_1fr]">
+        <div data-pond="name" className="w-40 sm:w-full">
+          <Cover key={book.id} {...book} />
+        </div>
+        <div data-pond="calm" className="on-water min-w-0">
+          <h1 className="text-[clamp(3rem,15vw,4.5rem)] leading-[0.84] text-balance wrap-anywhere sm:text-[clamp(3.5rem,8.4vw,8rem)]">
+            {book.title}
+          </h1>
+          {book.authors.length > 0 && <p className="mt-5 text-lg wrap-anywhere">{book.authors.join(', ')}</p>}
+          <div className="mt-3 grid gap-2">
+            <StatusLabel status={book.status} />
+            {book.rating && <Stars rating={book.rating} />}
+          </div>
+          {isOwner && (
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Button asChild>
+                <Link to={`/books/${book.id}/edit`}>Edit</Link>
+              </Button>
+              {book.hasCover && <RemoveCoverButton bookId={book.id} />}
+              <RemoveButton book={book} />
+            </div>
+          )}
+          {/* The form for adding the Book says so when it opens this page. */}
+          {isOwner && !book.hasCover && state?.coverFailed && (
+            <p role="alert" className="mt-5">
+              The book was added, but its cover could not be fetched.
+            </p>
+          )}
+        </div>
       </div>
-      <div className="min-w-0">
-        <h1 className="font-heading text-4xl leading-tight text-balance wrap-anywhere">{book.title}</h1>
-        {book.authors.length > 0 && <p className="mt-2 text-lg wrap-anywhere">{book.authors.join(', ')}</p>}
-        <div className="mt-2">
-          <StatusLabel status={book.status} />
-          {book.rating && <Stars rating={book.rating} />}
+      <div className="mt-14 grid items-start gap-x-[clamp(1.75rem,8vw,8rem)] gap-y-10 lg:grid-cols-2">
+        <div className="min-w-0 lg:col-span-2">
+          <Reads key={book.id} bookId={book.id} />
         </div>
         {known.length > 0 && (
-          <dl className="mt-8 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 border-t pt-6">
-            {known.map(([name, value]) => (
-              <div key={name} className="contents">
-                <dt className="text-muted-foreground">{name}</dt>
-                <dd className="wrap-anywhere">{value}</dd>
-              </div>
-            ))}
-          </dl>
+          <section data-pond="calm" className="surface-pale p-5 sm:p-7 lg:col-span-2 lg:max-w-1/2">
+            <h2 className="text-[clamp(2.5rem,4.4vw,4.25rem)]">Details</h2>
+            <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5">
+              {known.map(([name, value]) => (
+                <div key={name} className="contents">
+                  <dt>{name}</dt>
+                  <dd className="wrap-anywhere">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         )}
-        {isOwner && (
-          <div className="mt-8 flex gap-2">
-            <Button variant="outline" asChild>
-              <Link to={`/books/${book.id}/edit`}>Edit</Link>
-            </Button>
-            <RemoveButton book={book} />
-          </div>
-        )}
-        <Reads key={book.id} bookId={book.id} />
         <NotesAndQuotes bookId={book.id} />
       </div>
     </article>
@@ -153,7 +164,7 @@ function RemoveButton({ book }: { book: Book }) {
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="destructive">Remove</Button>
+        <Button variant="outline">Remove</Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -163,7 +174,7 @@ function RemoveButton({ book }: { book: Book }) {
             <NotesAndQuotesLoss bookId={book.id} />
           </AlertDialogDescription>
           {mutation.isError && (
-            <p role="alert" className="text-destructive text-sm">
+            <p role="alert" className="problem">
               {mutation.error instanceof ApiError && mutation.error.status === 401
                 ? 'Your session has ended. Log in again to remove the book.'
                 : 'Removing the book failed. Try again.'}
@@ -172,7 +183,7 @@ function RemoveButton({ book }: { book: Book }) {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep book</AlertDialogCancel>
-          <Button variant="destructive" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+          <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
             Remove book
           </Button>
         </AlertDialogFooter>

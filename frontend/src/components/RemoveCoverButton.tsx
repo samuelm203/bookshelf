@@ -38,16 +38,16 @@ export function RemoveCoverButton({ bookId }: { bookId: number }) {
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="outline" size="sm" className="mt-3">
-          Remove cover
-        </Button>
+        <Button variant="outline">Remove cover</Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Remove this cover?</AlertDialogTitle>
-          <AlertDialogDescription>The image is deleted for good. The book then shows its title as a cover.</AlertDialogDescription>
+          <AlertDialogDescription>
+            The image is deleted for good. The book then shows its title as a cover.
+          </AlertDialogDescription>
           {mutation.isError && (
-            <p role="alert" className="text-destructive text-sm">
+            <p role="alert" className="problem">
               {mutation.error instanceof ApiError && mutation.error.status === 401
                 ? 'Your session has ended. Log in again to remove the cover.'
                 : 'Removing the cover failed. Try again.'}
@@ -56,7 +56,7 @@ export function RemoveCoverButton({ bookId }: { bookId: number }) {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep cover</AlertDialogCancel>
-          <Button variant="destructive" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+          <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
             Remove cover
           </Button>
         </AlertDialogFooter>

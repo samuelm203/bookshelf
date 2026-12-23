@@ -57,9 +57,9 @@ function Section({ kind, bookId, isOwner }: SectionProps) {
 
   if (!isOwner && openForms === 0) return null
   return (
-    <section aria-labelledby={kind} className="mt-10 max-w-prose border-t pt-6">
-      <div className="flex min-h-8 items-center justify-between gap-4">
-        <h2 id={kind} ref={heading} tabIndex={-1} className="font-heading text-2xl outline-none">
+    <section aria-labelledby={kind} data-pond="calm" className="on-water max-w-prose">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h2 id={kind} ref={heading} tabIndex={-1} className="text-[clamp(2.5rem,4.4vw,4.25rem)] outline-none">
           {title}
         </h2>
         {isOwner && form !== 'open' && (
@@ -73,7 +73,7 @@ function Section({ kind, bookId, isOwner }: SectionProps) {
       )}
       {isOwner && texts.isError && (
         <div role="alert" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <p className="text-destructive text-sm">
+          <p className="problem">
             {isUnauthorized(texts.error)
               ? `Your session has ended. Log in again to see your ${kind}.`
               : `The ${kind} could not be loaded.`}
@@ -83,7 +83,7 @@ function Section({ kind, bookId, isOwner }: SectionProps) {
           </Button>
         </div>
       )}
-      {isOwner && texts.data?.length === 0 && form !== 'open' && <p className="text-muted-foreground mt-2">{empty}</p>}
+      {isOwner && texts.data?.length === 0 && form !== 'open' && <p className="mt-2">{empty}</p>}
       {texts.data && texts.data.length > 0 && (
         <ul className="mt-6 grid gap-8">
           {texts.data.map((text) => (
@@ -131,18 +131,18 @@ function Item({ kind, bookId, text, isOwner, setOpenForms, onRemoved }: ItemProp
     <li>
       {kind === 'quotes' ? (
         <figure>
-          <blockquote className="border-primary/40 font-heading border-l-2 pl-4 text-lg leading-relaxed wrap-anywhere whitespace-pre-wrap">
+          <blockquote className="text-[1.0625rem] wrap-anywhere whitespace-pre-wrap before:content-['“'] after:content-['”']">
             {text.text}
           </blockquote>
-          <figcaption className="text-muted-foreground mt-2 pl-4.5 text-sm">{origin}</figcaption>
+          <figcaption className="mt-2 text-sm">{origin}</figcaption>
         </figure>
       ) : (
         <>
-          <p className="wrap-anywhere whitespace-pre-wrap">{text.text}</p>
-          <p className="text-muted-foreground mt-2 text-sm">{origin}</p>
+          <p className="text-[1.0625rem] wrap-anywhere whitespace-pre-wrap">{text.text}</p>
+          <p className="mt-2 text-sm">{origin}</p>
         </>
       )}
-      <div className={kind === 'quotes' ? 'mt-2 flex gap-2 pl-4.5' : 'mt-2 flex gap-2'}>
+      <div className="mt-3 flex gap-2">
         <Button
           variant="outline"
           size="sm"
@@ -215,12 +215,12 @@ function TextForm({ kind, bookId, text, setOpenForms, close }: TextFormProps) {
       ref={form}
       onSubmit={submit}
       aria-label={text ? `Edit ${one}` : `Add ${one}`}
-      className="bg-card mt-4 grid gap-4 rounded-lg border p-4"
+      className="surface-pale mt-4 grid gap-4 p-5 [text-shadow:none]"
     >
       <Field id={`${id}-text`} label={kind === 'quotes' ? 'Quote' : 'Note'} error={fieldErrors.text}>
         <Textarea required autoFocus className="max-h-[60svh] min-h-28" {...field('text')} />
       </Field>
-      <div className="grid grid-cols-2 items-start gap-4">
+      <div className="grid items-start gap-4 sm:grid-cols-2">
         <Field id={`${id}-date`} label="Date" error={fieldErrors.date}>
           <Input type="date" required {...field('date')} />
         </Field>
@@ -230,7 +230,7 @@ function TextForm({ kind, bookId, text, setOpenForms, close }: TextFormProps) {
         </Field>
       </div>
       {mutation.isError && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="problem">
           {saveErrorMessage(mutation.error, one, text !== null)}
         </p>
       )}
@@ -252,7 +252,7 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
       <Label htmlFor={id}>{label}</Label>
       {children}
       {error && (
-        <p id={`${id}-error`} className="text-destructive text-sm">
+        <p id={`${id}-error`} className="problem">
           {error}
         </p>
       )}
@@ -283,7 +283,7 @@ function DeleteButton({ kind, bookId, text, onRemoved }: Omit<ItemProps, 'isOwne
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="destructive" size="sm" aria-label={`Delete ${one} from ${formatDate(text.date)}`}>
+        <Button variant="outline" size="sm" aria-label={`Delete ${one} from ${formatDate(text.date)}`}>
           Delete
         </Button>
       </AlertDialogTrigger>
@@ -299,7 +299,7 @@ function DeleteButton({ kind, bookId, text, onRemoved }: Omit<ItemProps, 'isOwne
           <AlertDialogTitle>Delete this {one}?</AlertDialogTitle>
           <AlertDialogDescription className="line-clamp-3 wrap-anywhere">“{text.text}”</AlertDialogDescription>
           {mutation.isError && (
-            <p role="alert" className="text-destructive text-sm">
+            <p role="alert" className="problem">
               {isUnauthorized(mutation.error)
                 ? `Your session has ended. Log in again to delete the ${one}.`
                 : `Deleting the ${one} failed. Try again.`}
@@ -308,7 +308,7 @@ function DeleteButton({ kind, bookId, text, onRemoved }: Omit<ItemProps, 'isOwne
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep {one}</AlertDialogCancel>
-          <Button variant="destructive" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+          <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
             Delete {one}
           </Button>
         </AlertDialogFooter>
