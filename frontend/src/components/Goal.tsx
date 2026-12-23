@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { ProgressBar } from '@/components/ProgressBar'
 import { Button } from '@/components/ui/button'
+import { OnlineButton } from '@/components/OnlineButton'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ApiError, removeGoal, setGoal, type Goal } from '@/lib/api'
@@ -80,9 +81,9 @@ export function GoalSection({ className }: { className: string }) {
       ) : (
         <>
           {!goal && <p>How many books do you want to finish this year?</p>}
-          <Button className="mt-4" variant={goal ? 'outline' : 'default'} onClick={() => setIsEditing(true)}>
+          <OnlineButton className="mt-4" variant={goal ? 'outline' : 'default'} onClick={() => setIsEditing(true)}>
             {goal ? 'Change goal' : 'Set a goal'}
-          </Button>
+          </OnlineButton>
         </>
       )}
     </section>

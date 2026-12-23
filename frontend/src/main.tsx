@@ -6,6 +6,7 @@ import './index.css'
 import { arrive } from '@/arrival'
 import { ScrollToTop } from '@/components/ScrollToTop'
 import { WithTimer } from '@/components/TimerBar'
+import { keepOnDevice } from '@/lib/device-copy'
 import { AddBookPage, EditBookPage } from '@/pages/BookFormPage'
 import { BookPage } from '@/pages/BookPage'
 import { LoginPage } from '@/pages/LoginPage'
@@ -24,6 +25,7 @@ const queryClient = new QueryClient({
 })
 
 void arrive(queryClient)
+keepOnDevice(queryClient)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

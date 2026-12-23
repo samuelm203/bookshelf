@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { OnlineButton } from '@/components/OnlineButton'
 import { Input } from '@/components/ui/input'
 import { ApiError, discardTimer, stopTimer, type Timer } from '@/lib/api'
 import { formatClock, formatDate, formatMinutes, today } from '@/lib/format'
@@ -73,9 +74,9 @@ function Bar({ timer, learnedAt, onStop }: { timer: Timer; learnedAt: number; on
       <span role="timer" className="font-heading text-3xl leading-none font-bold tabular-nums">
         {formatClock(elapsedSeconds(timer, learnedAt))}
       </span>
-      <Button size="sm" onClick={onStop}>
+      <OnlineButton size="sm" onClick={onStop}>
         Stop
-      </Button>
+      </OnlineButton>
     </section>
   )
 }

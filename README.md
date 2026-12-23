@@ -28,6 +28,12 @@ Open <http://localhost:8080>. The login is at `/login` and is not linked anywher
 
 See [`deploy/README.md`](deploy/README.md).
 
+## Put it on an iPhone
+
+Open the site in Safari, tap Share and then "Add to Home Screen". Log in once in the app. It then keeps a copy of the shelf, all Books with their Reads, Notes and Quotes, the statistics and the Yearly Goal on the phone, so everything can be read without a connection. Changes need a connection.
+
+Only the installed app keeps this copy, not an ordinary browser. Logging out deletes it, and so does a session that has ended, as soon as the app reaches the server again.
+
 ## Develop
 
 You need Java 21 and Node.js 22.

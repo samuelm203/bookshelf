@@ -13,6 +13,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { OnlineButton } from '@/components/OnlineButton'
 import { Input } from '@/components/ui/input'
 import {
   ApiError,
@@ -107,9 +108,9 @@ export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }
         />
       ) : (
         canAdd && (
-          <Button ref={addButton} size="sm" variant="outline" className="justify-self-start" onClick={() => open('add')}>
+          <OnlineButton ref={addButton} size="sm" variant="outline" className="justify-self-start" onClick={() => open('add')}>
             Log reading
-          </Button>
+          </OnlineButton>
         )
       )}
       {list.length > 0 && (
@@ -134,7 +135,7 @@ export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <Button
+                  <OnlineButton
                     size="sm"
                     variant="outline"
                     aria-label={`Edit reading session from ${formatDate(session.date)}`}
@@ -143,7 +144,7 @@ export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }
                     onClick={() => !edit.isPending && edit.mutate(session.id)}
                   >
                     Edit
-                  </Button>
+                  </OnlineButton>
                   <DeleteSession
                     bookId={bookId}
                     readId={read.id}
@@ -331,9 +332,9 @@ function DeleteSession({ bookId, readId, session, onRemoved }: DeleteProps) {
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button size="sm" variant="outline" aria-label={`Delete reading session from ${formatDate(session.date)}`}>
+        <OnlineButton size="sm" variant="outline" aria-label={`Delete reading session from ${formatDate(session.date)}`}>
           Delete
-        </Button>
+        </OnlineButton>
       </AlertDialogTrigger>
       <AlertDialogContent
         onCloseAutoFocus={(event) => {

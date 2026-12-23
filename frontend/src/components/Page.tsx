@@ -4,6 +4,7 @@ import { Link, NavLink } from 'react-router'
 import { Pond } from '@/components/Pond'
 import { SchemePicker } from '@/components/SchemePicker'
 import { ApiError, logout } from '@/lib/api'
+import { useIsOffline } from '@/lib/connection'
 import { shelfQuery, useIsOwner } from '@/lib/queries'
 
 /** Frame around every page: a pond with the content on it, and the footer. */
@@ -24,6 +25,7 @@ export function Page({ isHome = false, children }: { isHome?: boolean; children:
               <div className="grid gap-1">
                 <p>The books on my shelf, in alphabetical order.</p>
                 <ReadingNow />
+                <OfflineNote />
               </div>
               {isOwner && <Navigation />}
             </div>
@@ -31,6 +33,7 @@ export function Page({ isHome = false, children }: { isHome?: boolean; children:
         ) : (
           <div data-pond="calm" className="on-water w-max max-w-full">
             {isOwner ? <Navigation /> : <NavigationLink to="/">bookshelf</NavigationLink>}
+            <OfflineNote />
           </div>
         )}
         {children}
@@ -41,6 +44,11 @@ export function Page({ isHome = false, children }: { isHome?: boolean; children:
       </footer>
     </div>
   )
+}
+
+/** Says why everything that needs the server is locked. */
+function OfflineNote() {
+  return <p role="status">{useIsOffline() && 'Offline. This is what was last loaded.'}</p>
 }
 
 /** Names the Books being read, if there are any. */
@@ -69,12 +77,13 @@ function ReadingNow() {
 }
 
 function Navigation() {
+  const isOffline = useIsOffline()
   return (
     <nav aria-label="Site" className="flex flex-wrap gap-x-6">
       <NavigationLink to="/">Shelf</NavigationLink>
       <NavigationLink to="/statistics">Statistics</NavigationLink>
       <NavigationLink to="/notes-and-quotes">Notes & quotes</NavigationLink>
-      <NavigationLink to="/books/new">Add book</NavigationLink>
+      {!isOffline && <NavigationLink to="/books/new">Add book</NavigationLink>}
     </nav>
   )
 }
@@ -114,6 +123,7 @@ export function Notice({ title, children }: { title: string; children?: ReactNod
 }
 
 function LogoutButton() {
+  const isOffline = useIsOffline()
   const queryClient = useQueryClient()
   const mutation = useMutation({
     mutationFn: async () => {
@@ -137,9 +147,9 @@ function LogoutButton() {
       )}
       <button
         type="button"
-        disabled={mutation.isPending}
+        disabled={mutation.isPending || isOffline}
         onClick={() => mutation.mutate()}
-        className="pixel-text min-h-11 decoration-3 underline-offset-4 hover:underline"
+        className="pixel-text min-h-11 disabled:opacity-60 decoration-3 underline-offset-4 hover:underline"
       >
         Log out
       </button>

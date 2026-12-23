@@ -11,6 +11,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { OnlineButton } from '@/components/OnlineButton'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -63,9 +64,9 @@ function Section({ kind, bookId, isOwner }: SectionProps) {
           {title}
         </h2>
         {isOwner && form !== 'open' && (
-          <Button variant="outline" autoFocus={form === 'closed'} onClick={() => setForm('open')}>
+          <OnlineButton variant="outline" autoFocus={form === 'closed'} onClick={() => setForm('open')}>
             Add {one}
-          </Button>
+          </OnlineButton>
         )}
       </div>
       {form === 'open' && (
@@ -144,7 +145,7 @@ function Item({ kind, bookId, text, isOwner, setOpenForms, onRemoved }: ItemProp
         </>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button
+        <OnlineButton
           variant="outline"
           size="sm"
           autoFocus={form === 'closed'}
@@ -152,7 +153,7 @@ function Item({ kind, bookId, text, isOwner, setOpenForms, onRemoved }: ItemProp
           onClick={() => setForm('open')}
         >
           Edit
-        </Button>
+        </OnlineButton>
         <DeleteButton kind={kind} bookId={bookId} text={text} onRemoved={onRemoved} />
         {text.isPublic !== undefined && <PublicButton bookId={bookId} quote={text} />}
       </div>
@@ -272,7 +273,7 @@ export function PublicButton({ bookId, quote }: { bookId: number; quote: BookTex
   const action = quote.isPublic ? 'Make private' : 'Make public'
   return (
     <>
-      <Button
+      <OnlineButton
         variant="outline"
         size="sm"
         aria-label={`${action}: quote from ${formatDate(quote.date)}`}
@@ -281,7 +282,7 @@ export function PublicButton({ bookId, quote }: { bookId: number; quote: BookTex
         onClick={() => mutation.isPending || mutation.mutate()}
       >
         {action}
-      </Button>
+      </OnlineButton>
       {mutation.isError && (
         <p role="alert" className="problem basis-full">
           {isUnauthorized(mutation.error)
@@ -316,9 +317,9 @@ function DeleteButton({ kind, bookId, text, onRemoved }: Omit<ItemProps, 'isOwne
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={`Delete ${one} from ${formatDate(text.date)}`}>
+        <OnlineButton variant="outline" size="sm" aria-label={`Delete ${one} from ${formatDate(text.date)}`}>
           Delete
-        </Button>
+        </OnlineButton>
       </AlertDialogTrigger>
       <AlertDialogContent
         onCloseAutoFocus={(event) => {

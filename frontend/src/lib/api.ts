@@ -1,3 +1,5 @@
+import { receivedAt, setOffline } from '@/lib/connection'
+
 /** Status of a Read. */
 export type ReadStatus = 'reading' | 'paused' | 'finished'
 
@@ -82,9 +84,21 @@ export class ApiError extends Error {
   }
 }
 
+const saveListeners = new Set<() => void>()
+
+/** Calls the listener after every change that the server has saved. */
+export const onSaved = (listener: () => void) => saveListeners.add(listener)
+
 async function request(path: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(`/api${path}`, init)
+  const response = await fetch(`/api${path}`, init).catch((error: unknown) => {
+    // Only the installed app has a service worker. Elsewhere there is nothing to show without a connection.
+    if (!init?.signal?.aborted && navigator.serviceWorker?.controller) setOffline(true)
+    throw error
+  })
+  if (receivedAt(response) !== null) setOffline(true)
   if (!response.ok) throw new ApiError(response, await response.json().catch(() => ({})))
+  // Looking for duplicates sends the details, but changes nothing.
+  if (init?.method && path !== '/books/duplicates') for (const listener of saveListeners) listener()
   return response
 }
 
@@ -343,8 +357,12 @@ export type Timer = {
 
 /** The running Timer, of which there is at most one. Only the Owner may ask for it. */
 export async function getTimer(): Promise<Timer | null> {
-  const body: { timer: Timer | null } = await (await request('/timer')).json()
-  return body.timer
+  const response = await request('/timer')
+  const { timer }: { timer: Timer | null } = await response.json()
+  const received = receivedAt(response)
+  if (!timer || received === null) return timer
+  // It has kept running since the device last heard of it.
+  return { ...timer, elapsedSeconds: timer.elapsedSeconds + Math.max(0, Math.floor((Date.now() - received) / 1000)) }
 }
 
 /** Starts a Timer, and with it a Read of the Book unless one is open. Refused while another one runs. */
