@@ -62,7 +62,7 @@ class ReadingSessionTest {
         val added = api.add(read, page("2025-03-02", 100))
         assertEquals(HttpStatusCode.Created, added.status)
         assertEquals(
-            """{"id":${added.id()},"date":"2025-03-02","page":100,"percentage":null,"atPage":100,"atPercentage":25,"pagesRead":100}""",
+            """{"id":${added.id()},"date":"2025-03-02","page":100,"percentage":null,"atPage":100,"atPercentage":25,"pagesRead":100,"minutes":null}""",
             added.bodyAsText(),
         )
         api.add(read, percentage("2025-03-03", 50))

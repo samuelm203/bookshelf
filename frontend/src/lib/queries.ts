@@ -3,7 +3,7 @@ import {
   ApiError,
   getBook,
   getBookTexts,
-  getReadingSessions,
+  getReadingProgress,
   getReads,
   getSession,
   getShelf,
@@ -73,7 +73,7 @@ export const readsQuery = (bookId: string) =>
 export const readingSessionsQuery = (bookId: number, readId: number) =>
   queryOptions({
     queryKey: [...readsQuery(String(bookId)).queryKey, readId, 'sessions'],
-    queryFn: () => getReadingSessions(readId),
+    queryFn: () => getReadingProgress(readId),
     // They are converted with the page count, which may be edited elsewhere, and editing starts from what is listed.
     gcTime: 0,
     retry,

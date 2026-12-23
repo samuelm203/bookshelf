@@ -12,3 +12,17 @@ export function today(): string {
   const twoDigits = (value: number) => String(value).padStart(2, '0')
   return `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`
 }
+
+/** Writes out a duration, such as 45 min or 2 h 5 min. */
+export function formatMinutes(minutes: number): string {
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return [hours && `${hours}\u00a0h`, (rest || !hours) && `${rest}\u00a0min`].filter(Boolean).join('\u00a0')
+}
+
+/** Writes out an estimated duration, such as 45 min or 5 h, without pretending to be exact. */
+export function formatRoughly(minutes: number): string {
+  if (minutes < 60) return `${Math.max(5, Math.round(minutes / 5) * 5)} min`
+  const hours = Math.round(minutes / 30) / 2
+  return `${hours} h`
+}

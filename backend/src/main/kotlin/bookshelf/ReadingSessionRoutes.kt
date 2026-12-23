@@ -17,8 +17,10 @@ import java.time.LocalDate
 /** The most pages a Book can have. */
 private const val MAX_PAGE = 100_000
 
+private const val MAX_MINUTES = 24 * 60
+
 @Serializable
-private data class ReadingSessionsResponse(val sessions: List<ReadingSessionResponse>)
+private data class ReadingSessionsResponse(val sessions: List<ReadingSessionResponse>, val minutesLeft: Int?)
 
 /** [page] or [percentage] is what was entered; the other two add what is converted from it. */
 @Serializable
@@ -30,11 +32,17 @@ private data class ReadingSessionResponse(
     val atPage: Int?,
     val atPercentage: Int?,
     val pagesRead: Int?,
+    val minutes: Int?,
 )
 
 /** What the Owner enters. The numbers are read as decimals, so that a fraction can be named as a problem. */
 @Serializable
-private data class ReadingSessionDetails(val date: String? = null, val page: Double? = null, val percentage: Double? = null) {
+private data class ReadingSessionDetails(
+    val date: String? = null,
+    val page: Double? = null,
+    val percentage: Double? = null,
+    val minutes: Double? = null,
+) {
     fun tidied() = copy(date = date?.trim()?.ifEmpty { null })
 
     /** What is wrong with these tidied details, by field; empty if nothing is. */
@@ -45,6 +53,9 @@ private data class ReadingSessionDetails(val date: String? = null, val page: Dou
             page != null && percentage != null -> put("percentage", "Enter a page or a percentage, not both.")
             page != null && !page.isWholeIn(0..MAX_PAGE) -> put("page", "Enter a whole page number from 0 to $MAX_PAGE.")
             percentage != null && !percentage.isWholeIn(0..100) -> put("percentage", "Enter a whole number from 0 to 100.")
+        }
+        if (minutes != null && !minutes.isWholeIn(1..MAX_MINUTES)) {
+            put("minutes", "Enter whole minutes from 1 to $MAX_MINUTES, or leave this empty.")
         }
     }
 
@@ -58,14 +69,14 @@ fun Route.readingSessions(store: ReadingSessionStore, sessions: Sessions, clock:
         get {
             // Private, unlike the Read itself.
             if (!call.isOwner(sessions)) return@get call.respond(HttpStatusCode.Unauthorized)
-            val recorded = call.idOf("id")?.let { store.of(it) } ?: return@get call.respond(HttpStatusCode.NotFound)
-            call.respond(ReadingSessionsResponse(recorded.map { it.toResponse() }))
+            val progress = call.idOf("id")?.let { store.progressOf(it) } ?: return@get call.respond(HttpStatusCode.NotFound)
+            call.respond(ReadingSessionsResponse(progress.sessions.map { it.toResponse() }, progress.minutesLeft))
         }
 
         post {
             val readId = call.idOf("id") ?: return@post call.respond(HttpStatusCode.NotFound)
             val details = call.receiveDetails(clock) ?: return@post
-            call.respondTo(store.add(readId, LocalDate.parse(details.date), details.end), HttpStatusCode.Created)
+            call.respondTo(store.add(readId, LocalDate.parse(details.date), details.end, details.minutes?.toInt()), HttpStatusCode.Created)
         }
 
         route("/{sessionId}") {
@@ -73,7 +84,7 @@ fun Route.readingSessions(store: ReadingSessionStore, sessions: Sessions, clock:
                 val readId = call.idOf("id") ?: return@put call.respond(HttpStatusCode.NotFound)
                 val id = call.idOf("sessionId") ?: return@put call.respond(HttpStatusCode.NotFound)
                 val details = call.receiveDetails(clock) ?: return@put
-                call.respondTo(store.correct(readId, id, LocalDate.parse(details.date), details.end))
+                call.respondTo(store.correct(readId, id, LocalDate.parse(details.date), details.end, details.minutes?.toInt()))
             }
 
             delete {
@@ -105,4 +116,5 @@ private suspend fun ApplicationCall.respondTo(change: SessionChange, success: Ht
 
 private fun RecordedSession.toResponse() = ReadingSessionResponse(
     session.id, session.date.toString(), session.end.page, session.end.percentage, position.page, position.percentage, pagesRead,
+    session.minutes,
 )

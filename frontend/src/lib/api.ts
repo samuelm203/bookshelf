@@ -172,11 +172,13 @@ export async function pauseRead(id: number): Promise<void> {
 
 export type Statistics = {
   /** Newest first. */
-  years: { year: number; books: number; pages: number }[]
+  years: { year: number; books: number; pages: number; minutes: number }[]
   currentStreak: number
   longestStreak: number
   /** Pages per day with a reading session, or null while there is none to go by. */
   pace: number | null
+  /** From sessions of which both duration and pages are known, or null while there are none. */
+  pagesPerHour: number | null
 }
 
 export async function getStatistics(): Promise<Statistics> {
@@ -253,7 +255,13 @@ export async function logout(): Promise<void> {
 }
 
 /** What the Owner enters about a sitting: how far they got, as a page or a percentage. */
-export type ReadingSessionDetails = { date: string; page: number | null; percentage: number | null }
+export type ReadingSessionDetails = {
+  date: string
+  page: number | null
+  percentage: number | null
+  /** How long it lasted, if that is known. */
+  minutes: number | null
+}
 
 /**
  * A Reading Session. Its page or percentage is what was entered; atPage and atPercentage add what is converted from it,
@@ -266,10 +274,12 @@ export type ReadingSession = ReadingSessionDetails & {
   pagesRead: number | null
 }
 
-/** The sessions of a Read, latest first. Only the Owner may ask for them. */
-export async function getReadingSessions(readId: number): Promise<ReadingSession[]> {
-  const body: { sessions: ReadingSession[] } = await (await request(`/reads/${readId}/reading-sessions`)).json()
-  return body.sessions
+/** The sessions of a Read, latest first, and the time it probably still takes, if that can be told. */
+export type ReadingProgress = { sessions: ReadingSession[]; minutesLeft: number | null }
+
+/** Only the Owner may ask for it. */
+export async function getReadingProgress(readId: number): Promise<ReadingProgress> {
+  return (await request(`/reads/${readId}/reading-sessions`)).json()
 }
 
 /** Adds a Reading Session, or corrects the one with the given id. */
