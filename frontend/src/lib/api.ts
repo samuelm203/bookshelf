@@ -53,7 +53,7 @@ export type BookText = BookTextDetails & { id: number }
 /** Which of the two a text is, as in the API's paths. */
 export type BookTextKind = 'notes' | 'quotes'
 
-export type FieldErrors = Partial<Record<keyof BookDetails | keyof ReadDates | keyof BookTextDetails | keyof ReadingSessionDetails | 'rating', string>>
+export type FieldErrors = Partial<Record<keyof BookDetails | keyof ReadDates | keyof BookTextDetails | keyof ReadingSessionDetails | 'rating' | 'books', string>>
 
 export class ApiError extends Error {
   readonly status: number
@@ -339,6 +339,35 @@ export async function stopTimer(
 export async function discardTimer(id: number): Promise<void> {
   try {
     await request(`/timer/${id}`, { method: 'DELETE' })
+  } catch (error) {
+    // Already gone, which is what we want.
+    if (!(error instanceof ApiError && error.status === 404)) throw error
+  }
+}
+
+/** A Yearly Goal with what became of it. */
+export type Goal = {
+  year: number
+  /** How many Reads the Owner wants to finish. */
+  books: number
+  finished: number
+  /** Ahead of an even pace, or behind it if negative. Null for any year but the current one. */
+  ahead: number | null
+}
+
+/** Newest first. Only the Owner may ask for them. */
+export async function getGoals(): Promise<Goal[]> {
+  const body: { goals: Goal[] } = await (await request('/goals')).json()
+  return body.goals
+}
+
+export async function setGoal(year: number, books: number | null): Promise<void> {
+  await request(`/goals/${year}`, withJson('PUT', { books }))
+}
+
+export async function removeGoal(year: number): Promise<void> {
+  try {
+    await request(`/goals/${year}`, { method: 'DELETE' })
   } catch (error) {
     // Already gone, which is what we want.
     if (!(error instanceof ApiError && error.status === 404)) throw error
