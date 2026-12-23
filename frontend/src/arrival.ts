@@ -4,7 +4,7 @@ import { schemeColours } from '@/pond/scheme-colours'
 import { WaterRing, WAVES } from '@/pond/water-ring'
 
 /** How long the ring takes to open, in ms. */
-const DURATION = 800
+const DURATION = 1200
 
 /** How long the water waits for the books at most, in ms. */
 const PATIENCE = 1000
@@ -41,7 +41,7 @@ export async function arrive(queryClient: QueryClient) {
   const open = (now: number) => {
     start ??= now
     const share = Math.min(1, (now - start) / DURATION)
-    ring.draw(-WAVES + (ring.reach + WAVES) * share ** 1.4)
+    ring.draw(-WAVES + (ring.reach + WAVES) * share)
     if (share < 1) requestAnimationFrame(open)
     else canvas.remove()
   }
