@@ -4,7 +4,8 @@ export type ReadStatus = 'reading' | 'paused' | 'finished'
 /** Status of a Book. */
 export type Status = 'want-to-read' | ReadStatus
 
-export type ShelfBook = { id: number; title: string; authors: string[]; status: Status; hasCover: boolean; rating?: number }
+/** A Book as the shelf shows it. Only the Owner is told its status and rating. */
+export type ShelfBook = { id: number; title: string; authors: string[]; status?: Status; hasCover: boolean; rating?: number }
 
 export type BookDetails = {
   title: string
@@ -86,6 +87,7 @@ export const getShelf = async (): Promise<{ books: ShelfBook[] }> => (await requ
 
 export const getSession = async (): Promise<{ owner: boolean }> => (await request('/session')).json()
 
+/** Only the Owner may ask for it. */
 export const getBook = async (id: string): Promise<Book> => (await request(`/books/${encodeURIComponent(id)}`)).json()
 
 type SaveOptions = {
@@ -132,6 +134,7 @@ export async function removeBook(id: number): Promise<void> {
   }
 }
 
+/** Only the Owner may ask for them. */
 export const getReads = async (bookId: string): Promise<{ reads: Read[] }> =>
   (await request(`/books/${encodeURIComponent(bookId)}/reads`)).json()
 

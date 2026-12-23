@@ -6,6 +6,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="A personal shelf of books, read and to be read." />
     <title>Bookshelf</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Bookshelf" />
+    <meta property="og:description" content="A personal shelf of books, read and to be read." />
+    <!-- Services that show previews of links want whole addresses. -->
+    <meta property="og:url" content="https://bookshelf.samuelming.ch/" />
+    <meta property="og:image" content="https://bookshelf.samuelming.ch/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Bookshelf in large pixel letters on a pond with koi, open books and paper boats." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      // Shows the scheme picked on this device from the first moment on. The page itself loads later.
+      try {
+        document.documentElement.dataset.scheme = localStorage.getItem('scheme') ?? 'blue'
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

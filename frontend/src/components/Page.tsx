@@ -1,38 +1,84 @@
 import type { ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router'
-import { Button } from '@/components/ui/button'
+import { NavLink } from 'react-router'
+import { Pond } from '@/components/Pond'
+import { SchemePicker } from '@/components/SchemePicker'
 import { ApiError, logout } from '@/lib/api'
 import { useIsOwner } from '@/lib/queries'
 
-/** Frame around every page. The site name is the page's heading unless the page brings its own. */
-export function Page({ isHome = false, actions, children }: { isHome?: boolean; actions?: ReactNode; children: ReactNode }) {
+/** Frame around every page: a pond with the content on it, and the footer. */
+export function Page({ isHome = false, children }: { isHome?: boolean; children: ReactNode }) {
   const isOwner = useIsOwner()
-  const name = <Link to="/">Bookshelf</Link>
   return (
-    <div className="mx-auto flex min-h-svh max-w-5xl flex-col px-6 sm:px-10">
-      <header className="flex min-h-24 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4">
-        {isHome ? <h1 className="font-heading text-3xl">{name}</h1> : <p className="font-heading text-3xl">{name}</p>}
-        {isOwner && (
-          <div className="flex items-center gap-2">
-            {actions}
-            <Button asChild variant="ghost">
-              <Link to="/statistics">Statistics</Link>
-            </Button>
-            <LogoutButton />
+    <div className="flex min-h-svh flex-col">
+      <Pond>
+        {isHome ? (
+          <>
+            <h1
+              data-pond="calm"
+              className="text-vivid w-max max-w-full pb-[0.12em] text-[clamp(4.5rem,21vw,6rem)] leading-[0.72] sm:text-[clamp(6rem,15vw,14.5rem)]"
+            >
+              Bookshelf
+            </h1>
+            <div data-pond="calm" className="on-water mt-6 flex flex-wrap items-center justify-between gap-x-10 gap-y-2">
+              <p>The books on my shelf, in alphabetical order.</p>
+              {isOwner && <Navigation />}
+            </div>
+          </>
+        ) : (
+          <div data-pond="calm" className="on-water w-max max-w-full">
+            {isOwner ? <Navigation /> : <NavigationLink to="/">Bookshelf</NavigationLink>}
           </div>
         )}
-      </header>
-      <main className="flex flex-1 flex-col pb-24">{children}</main>
+        {children}
+      </Pond>
+      <footer className="surface-pale flex flex-wrap items-center justify-between gap-x-10 gap-y-2 px-[max(1rem,3vw)] py-6">
+        <SchemePicker />
+        {isOwner && <LogoutButton />}
+      </footer>
     </div>
   )
 }
 
-/** Centered message in place of the content, such as an error. */
+function Navigation() {
+  return (
+    <nav aria-label="Site" className="flex flex-wrap gap-x-6">
+      <NavigationLink to="/">Shelf</NavigationLink>
+      <NavigationLink to="/statistics">Statistics</NavigationLink>
+      <NavigationLink to="/books/new">Add book</NavigationLink>
+    </nav>
+  )
+}
+
+function NavigationLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <NavLink
+      to={to}
+      end
+      className="pixel-text flex min-h-11 items-center decoration-3 underline-offset-4 hover:underline aria-[current=page]:font-extrabold aria-[current=page]:underline"
+    >
+      {children}
+    </NavLink>
+  )
+}
+
+/** The heading of every page but the shelf. */
+export function PageHeading({ children }: { children: ReactNode }) {
+  return (
+    <h1
+      data-pond="calm"
+      className="on-water mt-6 w-max max-w-full pb-[0.12em] text-[clamp(3rem,15vw,4.5rem)] leading-[0.84] text-balance sm:text-[clamp(4.5rem,8.4vw,8rem)]"
+    >
+      {children}
+    </h1>
+  )
+}
+
+/** Message in place of the content, such as an error. */
 export function Notice({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div role="alert" className="m-auto grid justify-items-center gap-4 text-center">
-      <p className="font-heading text-2xl">{title}</p>
+    <div role="alert" data-pond="calm" className="on-water mt-16 grid w-max max-w-full justify-items-start gap-6">
+      <p className="font-heading text-5xl leading-[0.9] font-bold">{title}</p>
       {children}
     </div>
   )
@@ -54,15 +100,20 @@ function LogoutButton() {
   })
 
   return (
-    <>
+    <div className="flex flex-wrap items-center gap-x-4">
       {mutation.isError && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="problem">
           Logging out failed.
         </p>
       )}
-      <Button variant="outline" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+      <button
+        type="button"
+        disabled={mutation.isPending}
+        onClick={() => mutation.mutate()}
+        className="pixel-text min-h-11 decoration-3 underline-offset-4 hover:underline"
+      >
         Log out
-      </Button>
-    </>
+      </button>
+    </div>
   )
 }

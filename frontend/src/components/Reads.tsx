@@ -72,7 +72,7 @@ export function Reads({ bookId }: { bookId: number }) {
   if (!reads.data) {
     return (
       reads.isError && (
-        <div role="alert" className="mt-10 grid justify-items-start gap-3 border-t pt-6">
+        <div role="alert" data-pond="calm" className="on-water grid justify-items-start gap-3">
           <p>The reads could not be loaded.</p>
           <Button variant="outline" onClick={() => reads.refetch()}>
             Try again
@@ -85,9 +85,9 @@ export function Reads({ bookId }: { bookId: number }) {
   if (list.length === 0 && !isOwner) return null
 
   return (
-    <section aria-labelledby="reads" className="mt-10 border-t pt-6">
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
-        <h2 id="reads" ref={heading} tabIndex={-1} className="font-heading text-2xl outline-none">
+    <section aria-labelledby="reads" data-pond="calm" className="surface-soft p-5 sm:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h2 id="reads" ref={heading} tabIndex={-1} className="text-[clamp(2.5rem,4.4vw,4.25rem)] outline-none">
           Reads
         </h2>
         {isOwner && (
@@ -102,11 +102,11 @@ export function Reads({ bookId }: { bookId: number }) {
         )}
       </div>
       {list.length === 0 ? (
-        <p className="text-muted-foreground mt-2">Not started yet.</p>
+        <p className="mt-2">Not started yet.</p>
       ) : (
-        <ul className="mt-2 divide-y">
+        <ul className="mt-4 divide-y-2 divide-current/35">
           {list.map((read) => (
-            <li key={read.id} className="py-4">
+            <li key={read.id} className="py-5 last:pb-0">
               <StatusLabel status={read.status} />
               <Dates read={read} />
               {read.status === 'finished' &&
@@ -170,12 +170,7 @@ function Dates({ read: { startedOn, finishedOn } }: { read: Read }) {
 
 function ReadRating({ bookId, read }: { bookId: number; read: Read }) {
   // One after another, so that the last choice wins however fast the arrow keys move through the stars.
-  const mutation = useReadMutation(
-    bookId,
-    (rating: number | null) => rateRead(read.id, rating),
-    undefined,
-    `rating-${read.id}`,
-  )
+  const mutation = useReadMutation(bookId, (rating: number | null) => rateRead(read.id, rating), undefined, `rating-${read.id}`)
   // Shown until it is saved. Kept here, because the mutation reports itself only after the click was drawn.
   const [chosen, setChosen] = useState<number | null>()
   function rate(rating: number | null) {
@@ -232,12 +227,12 @@ function Controls({ bookId, read, canReopen, ask, askForDates }: ControlsProps) 
         <Button size="sm" variant="outline" onClick={() => !editing.isPending && editing.mutate()}>
           Edit dates
         </Button>
-        <Button size="sm" variant="destructive" onClick={() => ask({ kind: 'delete', read })}>
+        <Button size="sm" variant="outline" onClick={() => ask({ kind: 'delete', read })}>
           Delete
         </Button>
       </div>
       {editing.isError && (
-        <p role="alert" className="text-destructive mt-2 text-sm">
+        <p role="alert" className="problem mt-2 text-sm">
           The current dates could not be loaded. Try again.
         </p>
       )}
@@ -359,7 +354,7 @@ function DateField({ id, label, value, error, optional, onChange }: DateFieldPro
         aria-describedby={error ? `${id}-error` : undefined}
       />
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-destructive text-sm">
+        <p id={`${id}-error`} role="alert" className="problem">
           {error}
         </p>
       )}
@@ -382,7 +377,7 @@ function DeleteRead({ bookId, read, close }: { bookId: number; read: Read; close
       </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel>Keep read</AlertDialogCancel>
-        <Button variant="destructive" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+        <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
           Delete read
         </Button>
       </AlertDialogFooter>
@@ -415,7 +410,7 @@ function useReadMutation<T = void>(bookId: number, save: (input: T) => Promise<v
 
 function ErrorMessage({ error, className = '' }: { error: Error; className?: string }) {
   return (
-    <p role="alert" className={`text-destructive text-sm ${className}`}>
+    <p role="alert" className={`problem ${className}`}>
       {errorText(error)}
     </p>
   )

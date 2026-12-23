@@ -25,6 +25,8 @@ import kotlin.test.assertNotEquals
 /** The Owner's view of the API. */
 class Owner(private val client: HttpClient, private val session: String) {
     suspend fun get(path: String): HttpResponse = client.get(path) { json(null) }
+    suspend fun post(path: String, body: String): HttpResponse = client.post(path) { json(body) }
+    suspend fun put(path: String, body: String): HttpResponse = client.put(path) { json(body) }
     suspend fun removeCover(id: Long): HttpResponse = client.delete("/api/books/$id/cover") { json(null) }
     suspend fun add(book: String, query: String = ""): HttpResponse = client.post("/api/books$query") { json(book) }
     suspend fun edit(id: Long, book: String, query: String = ""): HttpResponse = client.put("/api/books/$id$query") { json(book) }
@@ -45,7 +47,7 @@ suspend fun HttpClient.shelfTitles(): List<String> =
 
 class BookTest {
     @Test
-    fun `a Visitor sees a Book the Owner added, with all its details`() = bookshelfTest {
+    fun `the Owner sees an added Book with all its details`() = bookshelfTest {
         val added = client.owner().add(
             """{"title":" Good Omens ","authors":["Terry Pratchett"," ","Neil Gaiman"],"isbn":"0-306-40615-2",
                "firstPublished":1990,"publisher":"Gollancz","language":"en","pageCount":288}""",
@@ -57,7 +59,7 @@ class BookTest {
                 """{"id":${added.id()},"title":"Good Omens","authors":["Terry Pratchett","Neil Gaiman"],"isbn":"9780306406157",
                    "firstPublished":1990,"publisher":"Gollancz","language":"en","pageCount":288,"status":"want-to-read","hasCover":false}""",
             ),
-            client.get("/api/books/${added.id()}").json(),
+            client.owner().get("/api/books/${added.id()}").json(),
         )
     }
 
@@ -67,7 +69,7 @@ class BookTest {
 
         assertEquals(
             """{"books":[{"id":$id,"title":"Dune","authors":["Frank Herbert"],"status":"want-to-read","hasCover":false}]}""",
-            client.get("/api/shelf").bodyAsText(),
+            client.owner().get("/api/shelf").bodyAsText(),
         )
     }
 
@@ -80,16 +82,16 @@ class BookTest {
     fun `editing replaces all details`() = bookshelfTest {
         val owner = client.owner()
         val other = owner.add("""{"title":"Emma","authors":["Jane Austen"],"pageCount":474}""").id()
-        val before = client.get("/api/books/$other").json()
+        val before = client.owner().get("/api/books/$other").json()
         val id = owner.add("""{"title":"Dun","authors":["Frank Herbert","Someone"],"pageCount":400}""").id()
 
         assertEquals(HttpStatusCode.OK, owner.edit(id, """{"title":"Dune","authors":["Frank Herbert"]}""").status)
 
-        val book = client.get("/api/books/$id").json()
+        val book = client.owner().get("/api/books/$id").json()
         assertEquals("Dune", book.getValue("title").jsonPrimitive.content)
         assertEquals("""["Frank Herbert"]""", book.getValue("authors").toString())
         assertEquals("null", book.getValue("pageCount").toString())
-        assertEquals(before, client.get("/api/books/$other").json())
+        assertEquals(before, client.owner().get("/api/books/$other").json())
     }
 
     @Test
@@ -100,7 +102,7 @@ class BookTest {
 
         assertEquals(HttpStatusCode.NoContent, owner.remove(id).status)
 
-        assertEquals(HttpStatusCode.NotFound, client.get("/api/books/$id").status)
+        assertEquals(HttpStatusCode.NotFound, client.owner().get("/api/books/$id").status)
         assertEquals(listOf("Persuasion"), client.shelfTitles())
         assertNotEquals(id, owner.add("""{"title":"Emma"}""").id())
     }
@@ -109,8 +111,8 @@ class BookTest {
     fun `an unknown Book is not found`() = bookshelfTest {
         val owner = client.owner()
 
-        assertEquals(HttpStatusCode.NotFound, client.get("/api/books/99").status)
-        assertEquals(HttpStatusCode.NotFound, client.get("/api/books/dune").status)
+        assertEquals(HttpStatusCode.NotFound, client.owner().get("/api/books/99").status)
+        assertEquals(HttpStatusCode.NotFound, client.owner().get("/api/books/dune").status)
         assertEquals(HttpStatusCode.NotFound, owner.edit(99, """{"title":"Dune"}""").status)
         assertEquals(HttpStatusCode.NotFound, owner.remove(99).status)
     }

@@ -37,8 +37,8 @@ fun Application.bookshelf(
         route("/api") {
             install(ownerWrites(sessions))
             login(config, sessions, LoginLimit(clock))
-            books(books, reads, covers, catalogues, clock)
-            reads(books, reads, clock)
+            books(books, reads, covers, catalogues, sessions, clock)
+            reads(books, reads, sessions, clock)
             val readingSessions = ReadingSessionStore(database)
             readingSessions(readingSessions, sessions, clock)
             statistics(books, reads, readingSessions, sessions, clock)

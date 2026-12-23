@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, Navigate, useNavigate } from 'react-router'
+import { Navigate, useNavigate } from 'react-router'
+import { Page, PageHeading } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -28,11 +29,9 @@ export function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-sm flex-col justify-center px-6 pb-24">
-      <h1 className="font-heading text-3xl">
-        <Link to="/">Bookshelf</Link>
-      </h1>
-      <form onSubmit={submit} className="mt-8 grid gap-4">
+    <Page>
+      <PageHeading>Log in</PageHeading>
+      <form onSubmit={submit} data-pond="calm" className="surface-pale mt-10 grid max-w-md gap-5 p-5 sm:p-7">
         <div className="grid gap-2">
           <Label htmlFor="password">Password</Label>
           <Input
@@ -47,16 +46,16 @@ export function LoginPage() {
             aria-describedby={mutation.isError ? 'login-error' : undefined}
           />
           {mutation.isError && (
-            <p id="login-error" role="alert" className="text-destructive text-sm">
+            <p id="login-error" role="alert" className="problem">
               {errorMessage(mutation.error)}
             </p>
           )}
         </div>
-        <Button type="submit" disabled={mutation.isPending}>
+        <Button type="submit" disabled={mutation.isPending} className="justify-self-start">
           Log in
         </Button>
       </form>
-    </main>
+    </Page>
   )
 }
 

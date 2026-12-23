@@ -148,12 +148,10 @@ class NoteAndQuoteTest {
         for (kind in kinds) owner.add(book, kind, entry("private thought"))
 
         for (visitor in listOf(Texts(client, session = null), Texts(client, session = "made-up"))) {
-            for (path in listOf("/shelf", "/books/$book")) {
-                val response = visitor.get(path)
-                assertEquals(HttpStatusCode.OK, response.status)
-                assertFalse("private thought" in response.bodyAsText(), path)
-            }
-            for (path in kinds.flatMap { listOf("/books/$book/$it", "/books/99/$it") }) {
+            val shelf = visitor.get("/shelf")
+            assertEquals(HttpStatusCode.OK, shelf.status)
+            assertFalse("private thought" in shelf.bodyAsText())
+            for (path in kinds.flatMap { listOf("/books/$book/$it", "/books/99/$it") } + "/books/$book") {
                 val response = visitor.get(path)
                 assertEquals(HttpStatusCode.Unauthorized, response.status, path)
                 assertEquals("", response.bodyAsText(), path)

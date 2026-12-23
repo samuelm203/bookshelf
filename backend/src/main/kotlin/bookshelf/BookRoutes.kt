@@ -1,4 +1,4 @@
-// Unrated Reads and Books leave the rating out of the JSON, which needs EncodeDefault.
+// What is unrated or not for a Visitor is left out of the JSON, which needs EncodeDefault.
 @file:OptIn(ExperimentalSerializationApi::class)
 
 package bookshelf
@@ -22,12 +22,13 @@ import java.time.LocalDate
 @Serializable
 private data class ShelfResponse(val books: List<ShelfBook>)
 
+/** Everyone sees cover, title and authors. The rest is left out for a Visitor. */
 @Serializable
 private data class ShelfBook(
     val id: Long,
     val title: String,
     val authors: List<String>,
-    val status: Status,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val status: Status? = null,
     val hasCover: Boolean,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val rating: Int? = null,
 )
@@ -56,15 +57,23 @@ private data class DuplicatesResponse(val duplicates: List<Duplicate>)
 @Serializable
 private data class Duplicate(val id: Long, val title: String, val authors: List<String>)
 
-fun Route.books(store: BookStore, reads: ReadStore, covers: CoverStore, catalogues: Catalogues, clock: Clock) {
+fun Route.books(
+    store: BookStore,
+    reads: ReadStore,
+    covers: CoverStore,
+    catalogues: Catalogues,
+    sessions: Sessions,
+    clock: Clock,
+) {
     get("/shelf") {
-        val readsByBook = reads.byBook()
+        val readsByBook = if (call.isOwner(sessions)) reads.byBook() else null
         val covered = covers.bookIds()
         call.respond(
             ShelfResponse(
                 store.all().map {
-                    val ofBook = readsByBook[it.id].orEmpty()
-                    ShelfBook(it.id, it.details.title, it.details.authors, ofBook.bookStatus(), it.id in covered, ofBook.bookRating())
+                    val ofBook = readsByBook?.get(it.id).orEmpty()
+                    val status = if (readsByBook == null) null else ofBook.bookStatus()
+                    ShelfBook(it.id, it.details.title, it.details.authors, status, it.id in covered, ofBook.bookRating())
                 },
             ),
         )
@@ -81,6 +90,8 @@ fun Route.books(store: BookStore, reads: ReadStore, covers: CoverStore, catalogu
 
     route("/books/{id}") {
         get {
+            // Checked first, so that a Visitor cannot tell which Books exist.
+            if (!call.isOwner(sessions)) return@get call.respond(HttpStatusCode.Unauthorized)
             val book = call.bookId()?.let { store.find(it) } ?: return@get call.respond(HttpStatusCode.NotFound)
             call.respond(book.toResponse(reads.of(book.id), covers.has(book.id)))
         }

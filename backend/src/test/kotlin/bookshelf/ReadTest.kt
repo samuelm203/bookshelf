@@ -1,7 +1,6 @@
 package bookshelf
 
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
@@ -39,9 +38,9 @@ private class ReadApi(private val client: HttpClient, private val session: Strin
 
 private suspend fun HttpClient.readApi() = ReadApi(this, login(PASSWORD).sessionCookie().value)
 private suspend fun HttpClient.addBook(title: String) = owner().add("""{"title":"$title"}""").id()
-private suspend fun HttpClient.reads(book: Long) = get("/api/books/$book/reads").bodyAsText()
-private suspend fun HttpClient.status(book: Long) = get("/api/books/$book").json().getValue("status").jsonPrimitive.content
-private suspend fun HttpClient.shelfStatuses() = get("/api/shelf").json().getValue("books").jsonArray
+private suspend fun HttpClient.reads(book: Long) = owner().get("/api/books/$book/reads").bodyAsText()
+private suspend fun HttpClient.status(book: Long) = owner().get("/api/books/$book").json().getValue("status").jsonPrimitive.content
+private suspend fun HttpClient.shelfStatuses() = owner().get("/api/shelf").json().getValue("books").jsonArray
     .associate { it.jsonObject.getValue("title").jsonPrimitive.content to it.jsonObject.getValue("status").jsonPrimitive.content }
 private suspend fun HttpResponse.errorFields() = json().getValue("errors").jsonObject.keys
 
@@ -50,7 +49,7 @@ private fun read(id: Long, status: String, started: String, finished: String? = 
 
 class ReadTest {
     @Test
-    fun `a Visitor sees status and dates of a Read from start to finish`() = bookshelfTest {
+    fun `the Owner sees status and dates of a Read from start to finish`() = bookshelfTest {
         val book = client.addBook("Dune")
         val api = client.readApi()
         assertEquals("""{"reads":[]}""", client.reads(book))
@@ -129,8 +128,8 @@ class ReadTest {
                     { api.pause(read) },
                     { api.correct(read, """{"startedOn":"2025-03-02"}""") },
                     { owner.edit(book, """{"title":"Book $book, edition $round"}""", "?allowDuplicate=true") },
-                    { client.get("/api/shelf") },
-                    { client.get("/api/books/$book/reads") },
+                    { owner.get("/api/shelf") },
+                    { owner.get("/api/books/$book/reads") },
                 ).map { async { it().status } }
             }.flatten().awaitAll()
         }
@@ -163,7 +162,7 @@ class ReadTest {
         val newest = api.start(book, "2024-01-01").id().also { api.finish(it, "2024-02-01") }
         val oldest = api.start(book, "2020-01-01").id().also { api.finish(it, "2020-02-01") }
 
-        val ids = client.get("/api/books/$book/reads").json().getValue("reads").jsonArray
+        val ids = client.owner().get("/api/books/$book/reads").json().getValue("reads").jsonArray
             .map { it.jsonObject.getValue("id").jsonPrimitive.content.toLong() }
 
         assertEquals(listOf(newest, middle, oldest), ids)
@@ -284,7 +283,7 @@ class ReadTest {
 
         assertEquals(HttpStatusCode.NoContent, client.owner().remove(dune).status)
 
-        assertEquals(HttpStatusCode.NotFound, client.get("/api/books/$dune/reads").status)
+        assertEquals(HttpStatusCode.NotFound, client.owner().get("/api/books/$dune/reads").status)
         assertEquals(HttpStatusCode.NotFound, api.pause(gone).status)
         assertEquals("""{"reads":[${read(kept, "reading", "2025-03-01")}]}""", client.reads(emma))
     }
@@ -304,8 +303,8 @@ class ReadTest {
     fun `unknown Books and Reads are not found`() = bookshelfTest {
         val api = client.readApi()
 
-        assertEquals(HttpStatusCode.NotFound, client.get("/api/books/99/reads").status)
-        assertEquals(HttpStatusCode.NotFound, client.get("/api/books/dune/reads").status)
+        assertEquals(HttpStatusCode.NotFound, client.owner().get("/api/books/99/reads").status)
+        assertEquals(HttpStatusCode.NotFound, client.owner().get("/api/books/dune/reads").status)
         assertEquals(HttpStatusCode.NotFound, api.start(99).status)
         for (response in listOf(
             api.pause(99), api.resume(99), api.finish(99), api.delete(99),

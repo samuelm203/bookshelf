@@ -8,5 +8,5 @@ const labels: Record<Status, string> = {
 }
 
 export function StatusLabel({ status }: { status: Status }) {
-  return <p className="text-muted-foreground text-sm">{labels[status]}</p>
+  return <p className="text-sm">{labels[status]}</p>
 }

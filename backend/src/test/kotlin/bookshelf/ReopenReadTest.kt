@@ -1,7 +1,6 @@
 package bookshelf
 
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.request
@@ -24,7 +23,7 @@ private suspend fun HttpClient.send(session: String, method: HttpMethod, path: S
     }
 
 private suspend fun HttpClient.session() = login(PASSWORD).sessionCookie().value
-private suspend fun HttpClient.reads(book: Long) = get("/api/books/$book/reads").bodyAsText()
+private suspend fun HttpClient.reads(book: Long) = owner().get("/api/books/$book/reads").bodyAsText()
 
 private suspend fun HttpClient.finishedRead(session: String, book: Long): Long {
     val read = send(session, HttpMethod.Post, "books/$book/reads", """{"startedOn":"2025-03-01"}""").id()

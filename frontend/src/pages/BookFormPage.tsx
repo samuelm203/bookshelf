@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { CatalogueSearch } from '@/components/CatalogueSearch'
-import { Notice, Page } from '@/components/Page'
+import { OwnerPage } from '@/components/OwnerPage'
+import { PageHeading } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
 import { ApiError, catalogueCoverUrl, saveBook, type Book, type BookDetails, type CatalogueBook, type Duplicate } from '@/lib/api'
 import { commonLanguages, otherLanguages } from '@/lib/languages'
-import { bookQuery, editedBookQuery, sessionQuery, shelfQuery } from '@/lib/queries'
+import { bookQuery, editedBookQuery, shelfQuery } from '@/lib/queries'
 import { BookNotice } from '@/pages/BookPage'
 
 /** Announced books may appear next year. */
@@ -34,15 +35,19 @@ function AddBook() {
   }
 
   return (
-    <div className="w-full max-w-xl">
-      <h1 className="font-heading text-4xl">Add a book</h1>
-      <CatalogueSearch asksFirst={isEdited} onChoose={choose} />
-      <h2 className="font-heading mt-10 border-t pt-8 text-2xl">Details</h2>
-      <p className="text-muted-foreground mt-1">
-        {choice.book ? 'Check them against your copy, above all the pages.' : 'Fill them in by searching above, or by hand.'}
-      </p>
-      <BookForm key={choice.number} book={null} found={choice.book} onEdit={() => setIsEdited(true)} />
-    </div>
+    <>
+      <PageHeading>Add a book</PageHeading>
+      <div className="max-w-2xl">
+        <CatalogueSearch asksFirst={isEdited} onChoose={choose} />
+        <section data-pond="calm" className="surface-pale mt-7 p-5 sm:p-7">
+          <h2 className="text-5xl">Details</h2>
+          <p className="mt-3">
+            {choice.book ? 'Check them against your copy, above all the pages.' : 'Fill them in by searching above, or by hand.'}
+          </p>
+          <BookForm key={choice.number} book={null} found={choice.book} onEdit={() => setIsEdited(true)} />
+        </section>
+      </div>
+    </>
   )
 }
 
@@ -52,38 +57,16 @@ export function EditBookPage() {
   return (
     <OwnerPage>
       {book.data ? (
-        <div className="w-full max-w-xl">
-          <h1 className="font-heading text-4xl">Edit book</h1>
-          <BookForm key={book.data.id} book={book.data} />
-        </div>
+        <>
+          <PageHeading>Edit book</PageHeading>
+          <div data-pond="calm" className="surface-pale mt-10 max-w-2xl p-5 sm:p-7">
+            <BookForm key={book.data.id} book={book.data} />
+          </div>
+        </>
       ) : (
         book.isError && <BookNotice error={book.error} retry={() => book.refetch()} />
       )}
     </OwnerPage>
-  )
-}
-
-/** Sends Visitors to the shelf. The API would reject their changes anyway. */
-function OwnerPage({ children }: { children: ReactNode }) {
-  const session = useQuery(sessionQuery)
-  // Once open, the page stays when the session ends by itself, so nothing typed is lost. Logging out clears the data.
-  const [isOpen, setIsOpen] = useState(false)
-  if (session.data?.owner && !isOpen) setIsOpen(true)
-  if (!session.data && isOpen) setIsOpen(false)
-
-  if (session.data && !session.data.owner && !isOpen) return <Navigate to="/" replace />
-  return (
-    <Page>
-      {session.data
-        ? children
-        : session.isError && (
-            <Notice title="The page could not be loaded">
-              <Button variant="outline" onClick={() => session.refetch()}>
-                Try again
-              </Button>
-            </Notice>
-          )}
-    </Page>
   )
 }
 
@@ -150,7 +133,7 @@ function BookForm({ book, found, onEdit }: { book: Book | null; found?: Catalogu
   })
 
   return (
-    <form ref={form} onSubmit={submit} className="mt-8">
+    <form ref={form} onSubmit={submit} className="not-first:mt-7">
       <div className="grid gap-6">
         {cover && (
           <FoundCover
@@ -164,7 +147,7 @@ function BookForm({ book, found, onEdit }: { book: Book | null; found?: Catalogu
           />
         )}
         {previewFailed && (
-          <p role="alert" className="text-muted-foreground text-sm">
+          <p role="alert" className="text-sm">
             The cover could not be loaded, so the book will be added without it.
           </p>
         )}
@@ -215,7 +198,7 @@ function BookForm({ book, found, onEdit }: { book: Book | null; found?: Catalogu
           <DuplicateWarning duplicates={duplicates} />
         ) : (
           mutation.isError && (
-            <p role="alert" className="text-destructive text-sm">
+            <p role="alert" className="problem">
               {errorMessage(error)}
             </p>
           )
@@ -247,7 +230,7 @@ function FoundCover({ cover, onRemove, onError }: { cover: string; onRemove: () 
         src={catalogueCoverUrl(cover)}
         alt="Cover found for this book"
         onError={onError}
-        className="bg-muted aspect-2/3 w-24 rounded-r-sm rounded-l-[2px] object-cover shadow-md shadow-foreground/20"
+        className="bg-soft aspect-2/3 w-24 object-cover"
       />
       <Button type="button" variant="outline" onClick={onRemove}>
         Leave out cover
@@ -258,8 +241,8 @@ function FoundCover({ cover, onRemove, onError }: { cover: string; onRemove: () 
 
 function DuplicateWarning({ duplicates }: { duplicates: Duplicate[] }) {
   return (
-    <div role="alert" data-warning tabIndex={-1} className="bg-muted rounded-lg border p-4">
-      <p className="font-medium">This book seems to be on the shelf already:</p>
+    <div role="alert" data-warning tabIndex={-1} className="border-3 p-4">
+      <p className="font-semibold">This book seems to be on the shelf already:</p>
       <ul className="mt-1">
         {duplicates.map(({ id, title, authors }) => (
           <li key={id} className="wrap-anywhere">
@@ -277,7 +260,7 @@ function DuplicateWarning({ duplicates }: { duplicates: Duplicate[] }) {
 function Authors({ authors, error, onChange }: { authors: string[]; error?: string; onChange: (authors: string[]) => void }) {
   return (
     <fieldset className="grid gap-2">
-      <legend className="mb-2 text-sm leading-none font-medium">Authors</legend>
+      <legend className="mb-2 leading-tight">Authors</legend>
       {authors.map((author, index) => (
         <div key={index} className="flex gap-2">
           <Input
@@ -316,13 +299,25 @@ function TextField({ id, label, hint, error, ...input }: TextFieldProps) {
   )
 }
 
-function Field({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: ReactNode }) {
+function Field({
+  id,
+  label,
+  hint,
+  error,
+  children,
+}: {
+  id: string
+  label: string
+  hint?: string
+  error?: string
+  children: ReactNode
+}) {
   return (
     <div className="grid gap-2">
       <Label htmlFor={id}>{label}</Label>
       {children}
       {hint && !error && (
-        <p id={`${id}-hint`} className="text-muted-foreground text-sm">
+        <p id={`${id}-hint`} className="text-sm">
           {hint}
         </p>
       )}
@@ -334,7 +329,7 @@ function Field({ id, label, hint, error, children }: { id: string; label: string
 function FieldError({ id, error }: { id: string; error?: string }) {
   if (!error) return null
   return (
-    <p id={`${id}-error`} className="text-destructive text-sm">
+    <p id={`${id}-error`} className="problem">
       {error}
     </p>
   )
