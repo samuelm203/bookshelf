@@ -5,7 +5,7 @@ import java.time.LocalDate
 /** A Read with what the statistics need of its Book and its Reading Sessions. */
 data class ReadRecord(val finishedOn: FinishDate?, val pageCount: Int?, val sessions: List<RecordedSession>)
 
-data class YearTotals(val year: Int, val books: Int, val pages: Int)
+data class YearTotals(val year: Int, val books: Int, val pages: Int, val minutes: Int)
 
 /** [current] is still alive if the last day with a session was yesterday, as today is not over yet. */
 data class Streaks(val current: Int, val longest: Int)
@@ -16,6 +16,8 @@ data class Statistics(
     val streaks: Streaks,
     /** Pages per day with a Reading Session, null while there is nothing to go by. */
     val pace: Double?,
+    /** From sessions of which duration and pages are known, null while there is nothing to go by. */
+    val pagesPerHour: Double?,
 )
 
 fun statistics(records: List<ReadRecord>, today: LocalDate): Statistics {
@@ -28,14 +30,18 @@ fun statistics(records: List<ReadRecord>, today: LocalDate): Statistics {
         .mapNotNull { record -> record.finishedOn?.let { it.year to record.pageCount!! } }
     val pages = (fromSessions + fromWholeReads).groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }
 
-    val years = (books.keys + pages.keys).sortedDescending()
+    val allSessions = records.flatMap { it.sessions }
+    val minutes = allSessions.filter { it.session.minutes != null }
+        .groupBy({ it.session.date.year }, { it.session.minutes!! }).mapValues { it.value.sum() }
+
+    val years = (books.keys + pages.keys + minutes.keys).sortedDescending()
         // Going back in a Book must not give a year a negative number of pages.
-        .map { YearTotals(it, books[it] ?: 0, (pages[it] ?: 0).coerceAtLeast(0)) }
+        .map { YearTotals(it, books[it] ?: 0, (pages[it] ?: 0).coerceAtLeast(0), minutes[it] ?: 0) }
 
     val days = sessions.map { it.session.date }.toSet().size
     val pace = if (days == 0) null else sessions.sumOf { it.pagesRead ?: 0 }.coerceAtLeast(0).toDouble() / days
 
-    return Statistics(years, streaks(records.flatMap { it.sessions }.map { it.session.date }, today), pace)
+    return Statistics(years, streaks(allSessions.map { it.session.date }, today), pace, pagesPerHour(allSessions))
 }
 
 private fun streaks(dates: List<LocalDate>, today: LocalDate): Streaks {

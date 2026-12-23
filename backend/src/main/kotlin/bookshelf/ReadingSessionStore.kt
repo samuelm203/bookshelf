@@ -5,16 +5,28 @@ import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import java.time.LocalDate
+import kotlin.math.ceil
 
 /** A single sitting within a Read. [end] is the position as it was entered, so only one of its two values is set. */
-data class ReadingSession(val id: Long, val date: LocalDate, val end: Position)
+data class ReadingSession(
+    val id: Long,
+    val date: LocalDate,
+    val end: Position,
+    /** How long it lasted, if that is known. */
+    val minutes: Int? = null,
+)
+
+/** The sessions of a Read, latest first, with the minutes that are probably left to read, if that can be told. */
+data class ReadingProgress(val sessions: List<RecordedSession>, val minutesLeft: Int?)
 
 /** A Reading Session together with what follows from the page count and the sessions before it. */
 data class RecordedSession(
@@ -42,6 +54,7 @@ private object ReadingSessionRows : Table("reading_session") {
     val date = text("date")
     val page = integer("page").nullable()
     val percentage = integer("percentage").nullable()
+    val minutes = integer("minutes").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -52,18 +65,31 @@ class ReadingSessionStore(private val database: Database) {
         recordedSessions(readId, pageCountOf(read.bookId))
     }
 
-    suspend fun add(readId: Long, date: LocalDate, end: Position): SessionChange = database.query {
-        val read = readWithId(readId) ?: return@query SessionChange.NotFound
-        if (!read.isOpen) return@query SessionChange.Conflict
-        save(read, date, end) { ReadingSessionRows.insert { it.set(readId, date, end) }[ReadingSessionRows.id] }
+    /** The sessions of a Read and how long the rest of the Book takes. Null if there is no such Read. */
+    suspend fun progressOf(readId: Long): ReadingProgress? = database.query {
+        val read = readWithId(readId) ?: return@query null
+        val pageCount = pageCountOf(read.bookId)
+        val sessions = recordedSessions(readId, pageCount)
+        // At the speed of this Read, or else of all Books.
+        val speed = pagesPerHour(sessions) ?: pagesPerHour(allSessions())
+        val page = if (sessions.isEmpty()) 0 else sessions.first().position.page
+        val minutesLeft = if (!read.isOpen || pageCount == null || page == null || speed == null) null
+        else ceil((pageCount - page).coerceAtLeast(0) * 60 / speed).toInt()
+        ReadingProgress(sessions, minutesLeft)
     }
 
-    suspend fun correct(readId: Long, id: Long, date: LocalDate, end: Position): SessionChange = database.query {
+    suspend fun add(readId: Long, date: LocalDate, end: Position, minutes: Int?): SessionChange = database.query {
+        val read = readWithId(readId) ?: return@query SessionChange.NotFound
+        if (!read.isOpen) return@query SessionChange.Conflict
+        save(read, date, end) { ReadingSessionRows.insert { it.set(readId, date, end, minutes) }[ReadingSessionRows.id] }
+    }
+
+    suspend fun correct(readId: Long, id: Long, date: LocalDate, end: Position, minutes: Int?): SessionChange = database.query {
         val read = readWithId(readId) ?: return@query SessionChange.NotFound
         val found = ReadingSessionRows.selectAll().where { isSession(readId, id) }.empty().not()
         if (!found) return@query SessionChange.NotFound
         save(read, date, end) {
-            ReadingSessionRows.update({ isSession(readId, id) }) { it.set(readId, date, end) }
+            ReadingSessionRows.update({ isSession(readId, id) }) { it.set(readId, date, end, minutes) }
             id
         }
     }
@@ -105,6 +131,20 @@ fun lastSessionDate(readId: Long): LocalDate? =
         .singleOrNull()
         ?.let { LocalDate.parse(it[ReadingSessionRows.date]) }
 
+/** The sessions that have a duration are enough to tell the speed, but their pages follow from the ones before. */
+private fun allSessions(): List<RecordedSession> {
+    val timed = ReadingSessionRows.select(ReadingSessionRows.readId).where { ReadingSessionRows.minutes.isNotNull() }
+        .withDistinct().map { it[ReadingSessionRows.readId] }
+    return timed.flatMap { id -> recordedSessions(id, readWithId(id)?.let { pageCountOf(it.bookId) }) }
+}
+
+/** Pages per hour in the sessions of which both duration and pages are known. Null if there is nothing to go by. */
+fun pagesPerHour(sessions: List<RecordedSession>): Double? {
+    val known = sessions.filter { it.session.minutes != null && it.pagesRead != null }
+    val pages = known.sumOf { it.pagesRead!! }
+    return if (pages > 0) pages * 60.0 / known.sumOf { it.session.minutes!! } else null
+}
+
 private fun recordedSessions(readId: Long, pageCount: Int?): List<RecordedSession> {
     // By date, and on the same date in the order of entry.
     val sessions = ReadingSessionRows.selectAll().where { ReadingSessionRows.readId eq readId }
@@ -119,15 +159,17 @@ private fun recordedSessions(readId: Long, pageCount: Int?): List<RecordedSessio
     }.asReversed()
 }
 
-private fun UpdateBuilder<*>.set(readId: Long, date: LocalDate, end: Position) {
+private fun UpdateBuilder<*>.set(readId: Long, date: LocalDate, end: Position, minutes: Int?) {
     this[ReadingSessionRows.readId] = readId
     this[ReadingSessionRows.date] = date.toString()
     this[ReadingSessionRows.page] = end.page
     this[ReadingSessionRows.percentage] = end.percentage
+    this[ReadingSessionRows.minutes] = minutes
 }
 
 private fun ResultRow.toSession() = ReadingSession(
     id = this[ReadingSessionRows.id],
     date = LocalDate.parse(this[ReadingSessionRows.date]),
     end = Position(this[ReadingSessionRows.page], this[ReadingSessionRows.percentage]),
+    minutes = this[ReadingSessionRows.minutes],
 )

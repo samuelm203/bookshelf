@@ -57,8 +57,8 @@ class StatisticsTest {
         owner.past(owner.book("Emma"), "2023")
 
         assertEquals(
-            """{"years":[{"year":2025,"books":1,"pages":300},{"year":2024,"books":0,"pages":100},""" +
-                """{"year":2023,"books":2,"pages":400}],"currentStreak":0,"longestStreak":1,"pace":200.0}""",
+            """{"years":[{"year":2025,"books":1,"pages":300,"minutes":0},{"year":2024,"books":0,"pages":100,"minutes":0},""" +
+                """{"year":2023,"books":2,"pages":400,"minutes":0}],"currentStreak":0,"longestStreak":1,"pace":200.0,"pagesPerHour":null}""",
             owner.statistics(),
         )
     }
@@ -90,7 +90,7 @@ class StatisticsTest {
 
         owner.send(HttpMethod.Delete, "reads/$read")
 
-        assertEquals("""{"years":[],"currentStreak":0,"longestStreak":0,"pace":null}""", owner.statistics())
+        assertEquals("""{"years":[],"currentStreak":0,"longestStreak":0,"pace":null,"pagesPerHour":null}""", owner.statistics())
     }
 
     @Test

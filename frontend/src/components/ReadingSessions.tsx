@@ -23,7 +23,7 @@ import {
   type ReadingSession,
   type ReadingSessionDetails,
 } from '@/lib/api'
-import { formatDate, today } from '@/lib/format'
+import { formatDate, formatMinutes, formatRoughly, today } from '@/lib/format'
 import { bookQuery, readingSessionsQuery } from '@/lib/queries'
 
 /** Which form is open: none, the one for a new session, or the one that corrects a session. */
@@ -63,7 +63,7 @@ export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }
   const edit = useMutation({
     mutationFn: async (id: number) => {
       const { data } = await sessions.refetch({ throwOnError: true })
-      const session = data?.find((candidate) => candidate.id === id)
+      const session = data?.sessions.find((candidate) => candidate.id === id)
       if (session) open(session)
     },
   })
@@ -80,7 +80,7 @@ export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }
       )
     )
   }
-  const list = sessions.data
+  const { sessions: list, minutesLeft } = sessions.data
   const latest = list.at(0)
   const progress = latest?.percentage ?? latest?.atPercentage
   const canAdd = read.status !== 'finished'
@@ -96,6 +96,7 @@ export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }
         </p>
       )}
       {read.status !== 'finished' && progress != null && <ProgressBar percentage={progress} />}
+      {minutesLeft !== null && minutesLeft > 0 && <p className="text-sm">About {formatRoughly(minutesLeft)} left to read.</p>}
       {form === 'add' || (form && list.some(({ id }) => id === form.id)) ? (
         <SessionForm
           key={form === 'add' ? 'add' : form.id}
@@ -130,6 +131,7 @@ export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }
                   <p>
                     {capitalised(positionText(session))}
                     {session.pagesRead !== null && ` · ${pagesText(session.pagesRead)}`}
+                    {session.minutes !== null && ` · ${formatMinutes(session.minutes)}`}
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -211,6 +213,7 @@ function SessionForm({ bookId, read, session, unit, close }: SessionFormProps) {
     date: session?.date ?? today(),
     unit: session ? (session.page !== null ? ('page' as const) : ('percentage' as const)) : unit,
     reached: String(session?.page ?? session?.percentage ?? ''),
+    minutes: String(session?.minutes ?? ''),
   }))
   const id = useId()
   const form = useRef<HTMLFormElement>(null)
@@ -234,6 +237,7 @@ function SessionForm({ bookId, read, session, unit, close }: SessionFormProps) {
       date: entries.date,
       page: entries.unit === 'page' ? reached : null,
       percentage: entries.unit === 'percentage' ? reached : null,
+      minutes: entries.minutes === '' ? null : Number(entries.minutes),
     })
   }
 
@@ -298,6 +302,19 @@ function SessionForm({ bookId, read, session, unit, close }: SessionFormProps) {
           </NativeSelect>
         </div>
       </div>
+      <Field id={`${id}-minutes`} label="Minutes read (optional)" error={errors.minutes}>
+        <Input
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={1440}
+          step={1}
+          value={entries.minutes}
+          readOnly={mutation.isPending}
+          onChange={(event) => change({ minutes: event.target.value })}
+          {...described('minutes', errors.minutes)}
+        />
+      </Field>
       {mutation.isError && (
         <p role="alert" className="problem">
           {saveError(mutation.error)}

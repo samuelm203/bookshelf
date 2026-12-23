@@ -34,7 +34,14 @@ export function StatisticsPage() {
 
 const days = (count: number) => (count === 1 ? '1 day' : `${count} days`)
 
-function Figures({ statistics: { years, currentStreak, longestStreak, pace } }: { statistics: Statistics }) {
+/** Whole hours are enough for a year, except at its beginning. */
+function formatHours(minutes: number): string {
+  if (minutes === 0) return '–'
+  return minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`
+}
+
+function Figures({ statistics: { years, currentStreak, longestStreak, pace, pagesPerHour } }: { statistics: Statistics }) {
+  const hasTimes = years.some(({ minutes }) => minutes > 0)
   const most = Math.max(...years.map(({ books }) => books))
   return (
     <>
@@ -43,6 +50,7 @@ function Figures({ statistics: { years, currentStreak, longestStreak, pace } }: 
         <Figure label="Current streak" value={days(currentStreak)} />
         <Figure label="Longest streak" value={days(longestStreak)} />
         <Figure label="Pages per reading day" value={pace === null ? '–' : String(pace)} />
+        <Figure label="Pages per hour" value={pagesPerHour === null ? '–' : String(pagesPerHour)} />
       </dl>
       <section data-pond="calm" className="surface-pale mt-14 max-w-4xl p-5 sm:p-7">
         <h2 className="text-[clamp(2.5rem,4.4vw,4.25rem)]">By year</h2>
@@ -61,10 +69,15 @@ function Figures({ statistics: { years, currentStreak, longestStreak, pace } }: 
                 <th scope="col" className="pl-4 text-right font-normal">
                   Pages
                 </th>
+                {hasTimes && (
+                  <th scope="col" className="pl-4 text-right font-normal">
+                    Time
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="font-heading text-[1.7rem] leading-none tabular-nums">
-              {years.map(({ year, books, pages }) => (
+              {years.map(({ year, books, pages, minutes }) => (
                 <tr key={year}>
                   <th scope="row" className="py-1.5 pr-4 font-semibold">
                     {year}
@@ -74,12 +87,16 @@ function Figures({ statistics: { years, currentStreak, longestStreak, pace } }: 
                   </td>
                   <td className="py-1.5 pl-3 font-semibold">{books}</td>
                   <td className="py-1.5 pl-4 text-right font-semibold">{pages}</td>
+                  {hasTimes && <td className="py-1.5 pl-4 text-right font-semibold whitespace-nowrap">{formatHours(minutes)}</td>}
                 </tr>
               ))}
             </tbody>
           </table>
         )}
-        <p className="mt-5 text-sm">Books without a page count are left out of pages and pace.</p>
+        <p className="mt-5 text-sm">
+          Books without a page count are left out of pages and pace. Time and pages per hour come from reading sessions with a
+          duration.
+        </p>
       </section>
     </>
   )
