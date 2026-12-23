@@ -3,6 +3,7 @@ import {
   ApiError,
   getBook,
   getBookTexts,
+  getGoals,
   getReadingProgress,
   getReads,
   getSession,
@@ -95,6 +96,19 @@ export function useTimer() {
   return useQuery({
     ...timerQuery,
     // As above, logging out must not ask for it again.
+    enabled: () => isOwner && (queryClient.getQueryData(sessionQuery.queryKey)?.owner ?? false),
+  })
+}
+
+export const goalsQuery = queryOptions({ queryKey: ['goals'], queryFn: getGoals, retry })
+
+/** The Yearly Goals, for use in what only the Owner sees. */
+export function useGoals() {
+  const queryClient = useQueryClient()
+  const isOwner = useIsOwner()
+  return useQuery({
+    ...goalsQuery,
+    // As above, logging out must not ask for them again.
     enabled: () => isOwner && (queryClient.getQueryData(sessionQuery.queryKey)?.owner ?? false),
   })
 }

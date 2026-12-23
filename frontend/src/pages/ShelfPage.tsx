@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { Cover } from '@/components/Cover'
+import { ShelfGoal } from '@/components/Goal'
 import { Notice, Page } from '@/components/Page'
 import { Stars } from '@/components/Rating'
 import { StatusLabel } from '@/components/StatusLabel'
@@ -12,6 +13,7 @@ export function ShelfPage() {
   const shelf = useQuery(shelfQuery)
   return (
     <Page isHome>
+      <ShelfGoal />
       {shelf.data ? (
         <Books books={shelf.data.books} />
       ) : (

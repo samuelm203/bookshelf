@@ -1,0 +1,4 @@
+CREATE TABLE yearly_goal (
+    year  INTEGER PRIMARY KEY,
+    books INTEGER NOT NULL CHECK (books BETWEEN 1 AND 1000)
+);

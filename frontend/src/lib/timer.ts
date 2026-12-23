@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ApiError, startTimer, type Outcome, type Timer } from '@/lib/api'
 import { today } from '@/lib/format'
-import { shelfQuery, statisticsQuery, timerQuery } from '@/lib/queries'
+import { goalsQuery, shelfQuery, statisticsQuery, timerQuery } from '@/lib/queries'
 
 /** Why the Owner stops the Timer, and what follows. */
 export type StopRequest = {
@@ -26,7 +26,7 @@ export function useRefreshTimer() {
   const queryClient = useQueryClient()
   return () =>
     Promise.all(
-      [timerQuery.queryKey, shelfQuery.queryKey, statisticsQuery.queryKey, ['book']].map((queryKey) =>
+      [timerQuery.queryKey, goalsQuery.queryKey, shelfQuery.queryKey, statisticsQuery.queryKey, ['book']].map((queryKey) =>
         queryClient.invalidateQueries({ queryKey }),
       ),
     )
