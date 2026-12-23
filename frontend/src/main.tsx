@@ -10,6 +10,7 @@ import { AddBookPage, EditBookPage } from '@/pages/BookFormPage'
 import { BookPage } from '@/pages/BookPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { ManyBooksPage } from '@/pages/ManyBooksPage'
+import { NotesAndQuotesPage } from '@/pages/NotesAndQuotesPage'
 import { ShelfPage } from '@/pages/ShelfPage'
 import { StatisticsPage } from '@/pages/StatisticsPage'
 
@@ -37,6 +38,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/books/:id" element={<BookPage />} />
             <Route path="/books/:id/edit" element={<EditBookPage />} />
             <Route path="/statistics" element={<StatisticsPage />} />
+            <Route path="/notes-and-quotes" element={<NotesAndQuotesPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
