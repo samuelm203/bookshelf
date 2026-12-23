@@ -51,6 +51,13 @@ sealed class BookTextStore(
             .map { it.toBookText() }
     }
 
+    /** Those of all Books, newest first, by the id of their Book. */
+    suspend fun all(): List<Pair<Long, BookText>> = database.query {
+        rows.selectAll()
+            .orderBy(rows.date to SortOrder.DESC, rows.id to SortOrder.DESC)
+            .map { it[rows.bookId] to it.toBookText() }
+    }
+
     /** Returns null if there is no such Book. */
     suspend fun add(bookId: Long, details: BookTextDetails): BookText? = database.query {
         if (!bookExists(bookId)) return@query null

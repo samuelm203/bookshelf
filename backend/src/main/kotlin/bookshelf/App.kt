@@ -48,8 +48,10 @@ fun Application.bookshelf(
             statistics(books, reads, readingSessions, sessions, clock)
             covers(covers)
             catalogueSearch(catalogues, sessions, clock)
-            notes(NoteStore(database), sessions, clock)
+            val notes = NoteStore(database)
+            notes(notes, sessions, clock)
             quotes(quotes, sessions, clock)
+            allTexts(books, notes, quotes, sessions)
             // Without this, the frontend below would answer unknown API paths.
             route("{...}") { handle { call.respond(HttpStatusCode.NotFound) } }
         }
