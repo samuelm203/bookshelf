@@ -38,6 +38,7 @@ fun Application.bookshelf(
             install(ownerWrites(sessions))
             login(config, sessions, LoginLimit(clock))
             books(books, reads, covers, catalogues, sessions, clock)
+            entries(books, reads, covers, catalogues, clock)
             reads(books, reads, sessions, clock)
             val readingSessions = ReadingSessionStore(database)
             readingSessions(readingSessions, sessions, clock)

@@ -7,6 +7,7 @@ import { ScrollToTop } from '@/components/ScrollToTop'
 import { AddBookPage, EditBookPage } from '@/pages/BookFormPage'
 import { BookPage } from '@/pages/BookPage'
 import { LoginPage } from '@/pages/LoginPage'
+import { ManyBooksPage } from '@/pages/ManyBooksPage'
 import { ShelfPage } from '@/pages/ShelfPage'
 import { StatisticsPage } from '@/pages/StatisticsPage'
 
@@ -27,6 +28,7 @@ createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route path="/" element={<ShelfPage />} />
           <Route path="/books/new" element={<AddBookPage />} />
+          <Route path="/books/new/many" element={<ManyBooksPage />} />
           <Route path="/books/:id" element={<BookPage />} />
           <Route path="/books/:id/edit" element={<EditBookPage />} />
           <Route path="/statistics" element={<StatisticsPage />} />

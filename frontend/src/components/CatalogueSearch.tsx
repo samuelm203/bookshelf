@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -21,10 +22,12 @@ type SearchProps = {
   /** Whether choosing a Book would replace something the Owner has entered. */
   asksFirst: boolean
   onChoose: (book: CatalogueBook) => void
+  /** Whether the Owner goes on to search for the next Book after choosing one. */
+  isRepeated?: boolean
 }
 
 /** Finds Books in the catalogues by title or ISBN, so that the Owner need not type their details. */
-export function CatalogueSearch({ asksFirst, onChoose }: SearchProps) {
+export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false }: SearchProps) {
   const [text, setText] = useState('')
   const [searched, setSearched] = useState('')
   const search = useQuery(catalogueQuery(searched))
@@ -32,6 +35,7 @@ export function CatalogueSearch({ asksFirst, onChoose }: SearchProps) {
   const [wanted, setWanted] = useState<CatalogueBook | null>(null)
   const [isAsking, setIsAsking] = useState(false)
   const chosenResult = useRef<HTMLElement>(null)
+  const input = useRef<HTMLInputElement>(null)
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -50,6 +54,10 @@ export function CatalogueSearch({ asksFirst, onChoose }: SearchProps) {
   function take(book: CatalogueBook) {
     setIsAsking(false)
     setSearched('')
+    if (isRepeated) {
+      setText('')
+      input.current?.focus()
+    }
     onChoose(book)
   }
 
@@ -59,6 +67,7 @@ export function CatalogueSearch({ asksFirst, onChoose }: SearchProps) {
         <Label htmlFor="catalogue-search">Title or ISBN</Label>
         <div className="flex gap-2">
           <Input
+            ref={input}
             id="catalogue-search"
             type="search"
             required
@@ -74,7 +83,7 @@ export function CatalogueSearch({ asksFirst, onChoose }: SearchProps) {
       </form>
       <div role="status" className="mt-4 empty:hidden">
         {search.isFetching && <p>Searching…</p>}
-        {!search.isFetching && search.data && <Outcome results={search.data} />}
+        {!search.isFetching && search.data && <Outcome results={search.data} isRepeated={isRepeated} />}
         {!search.isFetching && search.error && <p className="problem">{searchErrorMessage(search.error)}</p>}
       </div>
       {!search.isFetching && search.data && search.data.results.length > 0 && (
@@ -112,8 +121,25 @@ export function CatalogueSearch({ asksFirst, onChoose }: SearchProps) {
   )
 }
 
-function Outcome({ results: { results, source, incomplete } }: { results: CatalogueResults }) {
-  if (results.length > 0) return <p>From {source}. Choose a book to fill in its details.</p>
+function Outcome({ results: { results, source, incomplete }, isRepeated }: { results: CatalogueResults; isRepeated: boolean }) {
+  if (results.length > 0) {
+    return (
+      <p>
+        From {source}. {isRepeated ? 'Choose a book to put it on your list.' : 'Choose a book to fill in its details.'}
+      </p>
+    )
+  }
+  if (isRepeated) {
+    return (
+      <p>
+        {incomplete ? 'Nothing found, but one of the catalogues could not be reached.' : 'Nothing found.'} Try other words, or{' '}
+        <Link to="/books/new" className="underline underline-offset-4">
+          add the book by hand
+        </Link>
+        .
+      </p>
+    )
+  }
   if (incomplete)
     return <p>Nothing found, but one of the catalogues could not be reached. Try again later, or enter the details below.</p>
   return <p>Nothing found. Try other words, or enter the details below.</p>
@@ -122,8 +148,8 @@ function Outcome({ results: { results, source, incomplete } }: { results: Catalo
 function searchErrorMessage(error: Error): string {
   const status = error instanceof ApiError ? error.status : null
   if (status === 401) return 'Your session has ended. Log in again in another tab, then search.'
-  if (status === 503) return 'The catalogues cannot be reached right now. You can still enter the details below.'
-  return 'Searching failed. Check your connection and try again, or enter the details below.'
+  if (status === 503) return 'The catalogues cannot be reached right now. You can still enter a book by hand.'
+  return 'Searching failed. Check your connection and try again, or enter the book by hand.'
 }
 
 function Result({ book: { details, cover }, onChoose }: { book: CatalogueBook; onChoose: (result: HTMLElement) => void }) {
@@ -145,7 +171,7 @@ function Result({ book: { details, cover }, onChoose }: { book: CatalogueBook; o
   )
 }
 
-function Thumbnail({ cover }: { cover: string | null }) {
+export function Thumbnail({ cover }: { cover: string | null }) {
   const [isBroken, setIsBroken] = useState(false)
   const className = 'bg-current/20 aspect-2/3 w-14 shrink-0 self-start'
   if (!cover || isBroken) return <span aria-hidden className={className} />

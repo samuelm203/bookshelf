@@ -53,7 +53,7 @@ export type BookText = BookTextDetails & { id: number }
 /** Which of the two a text is, as in the API's paths. */
 export type BookTextKind = 'notes' | 'quotes'
 
-export type FieldErrors = Partial<Record<keyof BookDetails | keyof ReadDates | keyof BookTextDetails | keyof ReadingSessionDetails, string>>
+export type FieldErrors = Partial<Record<keyof BookDetails | keyof ReadDates | keyof BookTextDetails | keyof ReadingSessionDetails | 'rating', string>>
 
 export class ApiError extends Error {
   readonly status: number
@@ -106,6 +106,25 @@ export async function saveBook(id: number | null, details: BookDetails, { allowD
       ? await request(`/books?${query}`, withJson('POST', details))
       : await request(`/books/${id}?${query}`, withJson('PUT', details))
   return response.json()
+}
+
+/** One of many Books added in a row: a new Book, or another Read of the one with the given id. */
+export type EntryDetails = {
+  bookId: number | null
+  details: BookDetails
+  cover: string | null
+  /** An ISO date, or only a year. Without it, a new Book becomes Want to Read. */
+  finishedOn: string | null
+  rating: number | null
+}
+
+export const saveEntry = async (entry: EntryDetails): Promise<{ bookId: number; hasCover: boolean }> =>
+  (await request('/entries', withJson('POST', entry))).json()
+
+/** The Books on the shelf that are probably the same as the given one. */
+export async function findDuplicates(details: BookDetails): Promise<Duplicate[]> {
+  const body: { duplicates: Duplicate[] } = await (await request('/books/duplicates', withJson('POST', details))).json()
+  return body.duplicates
 }
 
 export async function searchCatalogues(text: string, signal: AbortSignal): Promise<CatalogueResults> {

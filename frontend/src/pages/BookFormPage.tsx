@@ -37,6 +37,12 @@ function AddBook() {
   return (
     <>
       <PageHeading>Add a book</PageHeading>
+      <p data-pond="calm" className="on-water mt-4 w-max max-w-full">
+        Filling the shelf?{' '}
+        <Link to="/books/new/many" className="inline-flex min-h-11 items-center underline decoration-2 underline-offset-4">
+          Add many books in a row
+        </Link>
+      </p>
       <div className="max-w-2xl">
         <CatalogueSearch asksFirst={isEdited} onChoose={choose} />
         <section data-pond="calm" className="surface-pale mt-7 p-5 sm:p-7">
