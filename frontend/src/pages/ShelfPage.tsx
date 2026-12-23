@@ -9,6 +9,7 @@ import { Stars } from '@/components/Rating'
 import { StatusLabel } from '@/components/StatusLabel'
 import { Button } from '@/components/ui/button'
 import type { ShelfBook } from '@/lib/api'
+import { useCoverArrival, useOpenBook } from '@/lib/cover-transition'
 import { shelfQuery } from '@/lib/queries'
 import { spreadOut } from '@/lib/shelf-layout'
 
@@ -38,6 +39,8 @@ function watchWidth(callback: () => void) {
 }
 
 function Books({ books }: { books: ShelfBook[] }) {
+  const openBook = useOpenBook()
+  useCoverArrival()
   const isNarrow = useSyncExternalStore(watchWidth, () => narrow.matches)
   if (books.length === 0) return <EmptyShelf />
   return (
@@ -56,7 +59,7 @@ function Books({ books }: { books: ShelfBook[] }) {
         >
           {/* Only the Owner is told the status, and only the Owner can open a Book. */}
           {book.status ? (
-            <Link to={`/books/${book.id}`} className="group block outline-offset-8">
+            <Link to={`/books/${book.id}`} onClick={(event) => openBook(event, book.id)} className="group block outline-offset-8">
               <Tile book={book} isLarge={span > 2} />
             </Link>
           ) : (

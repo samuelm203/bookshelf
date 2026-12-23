@@ -29,6 +29,7 @@ export function Cover({ hasCover, className, isStill, ...book }: CoverProps) {
         <img
           src={coverUrl(book.id)}
           alt=""
+          data-cover={book.id}
           loading="lazy"
           onError={() => setIsBroken(true)}
           className={cn(frame, 'bg-soft object-cover', className)}
@@ -43,6 +44,7 @@ function TypographicCover({ id, title, authors, className }: Omit<CoverProps, 'h
   return (
     <div
       aria-hidden
+      data-cover={id}
       className={cn(
         '@container flex flex-col overflow-hidden text-[#faf4e8] [text-shadow:none]',
         frame,

@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { ApiError, removeBook, type Book } from '@/lib/api'
+import { useCoverArrival } from '@/lib/cover-transition'
 import { formatYear } from '@/lib/format'
 import { languageName } from '@/lib/languages'
 import { bookQuery, isNotFound, isUnauthorized, shelfQuery, timerQuery, useIsOwner, useTimer } from '@/lib/queries'
@@ -72,6 +73,7 @@ export function BookNotice({ error, retry }: { error: Error; retry: () => void }
 function BookView({ book }: { book: Book }) {
   const isOwner = useIsOwner()
   const { state } = useLocation()
+  useCoverArrival()
   const details: [string, string | number | null][] = [
     ['First published', book.firstPublished && formatYear(book.firstPublished)],
     ['Publisher', book.publisher],
