@@ -54,7 +54,7 @@ class StatisticsTest {
         owner.session(read, "2025-01-02", 400)
         owner.finish(read, "2025-01-02")
         owner.past(dune, "2023-05-01")
-        owner.past(owner.book("Emma"), "2023-06-01")
+        owner.past(owner.book("Emma"), "2023")
 
         assertEquals(
             """{"years":[{"year":2025,"books":1,"pages":300},{"year":2024,"books":0,"pages":100},""" +

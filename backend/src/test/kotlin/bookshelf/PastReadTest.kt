@@ -88,6 +88,11 @@ class PastReadTest {
             """{"startedOn":"2019-07-01"}""" to "finishedOn",
             """{"finishedOn":"2019-02-30"}""" to "finishedOn",
             """{"finishedOn":"2026-01-03"}""" to "finishedOn",
+            """{"finishedOn":"2027"}""" to "finishedOn",
+            """{"finishedOn":"1899"}""" to "finishedOn",
+            """{"finishedOn":"19"}""" to "finishedOn",
+            """{"startedOn":"2019","finishedOn":"2019-08-01"}""" to "startedOn",
+            """{"startedOn":"2019-08-02","finishedOn":"2019"}""" to "startedOn",
             """{"startedOn":"1 May","finishedOn":"2019-08-01"}""" to "startedOn",
             """{"startedOn":"2019-08-02","finishedOn":"2019-08-01"}""" to "finishedOn",
         )) {
@@ -127,6 +132,48 @@ class PastReadTest {
         assertEquals(setOf("startedOn"), done.errorFields())
 
         assertEquals("""{"reads":[${finished(id, "2025-03-01", "2025-04-01")}]}""", client.reads(book))
+    }
+
+    @Test
+    fun `a past Read may have only a year, which counts as older than the dates in it`() = bookshelfTest {
+        val book = client.addBook("Dune")
+        val session = client.session()
+        suspend fun record(finishedOn: String, rating: Int): Long {
+            val id = client.send(session, HttpMethod.Post, "books/$book/past-reads", """{"finishedOn":"$finishedOn"}""").id()
+            client.send(session, HttpMethod.Put, "reads/$id/rating", """{"rating":$rating}""")
+            return id
+        }
+        val ids = listOf(record("2019-01-01", 5), record("2019", 1), record("2018-12-31", 2))
+
+        val dates = Regex(""""finishedOn":"([^"]*)"""").findAll(client.reads(book)).map { it.groupValues[1] }.toList()
+        assertEquals(listOf("2019-01-01", "2019", "2018-12-31"), dates)
+        assertEquals("5", client.owner().get("/api/books/$book").json().getValue("rating").jsonPrimitive.content)
+
+        client.send(session, HttpMethod.Delete, "reads/${ids[0]}")
+        assertEquals("1", client.owner().get("/api/books/$book").json().getValue("rating").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `a finished Read can be corrected to only a year and back, unless it has Reading Sessions`() = bookshelfTest {
+        val book = client.addBook("Dune")
+        val session = client.session()
+        val id = client.send(
+            session, HttpMethod.Post, "books/$book/past-reads", """{"startedOn":"2019-07-01","finishedOn":"2019-08-01"}""",
+        ).id()
+
+        val year = client.send(session, HttpMethod.Put, "reads/$id", """{"finishedOn":"2018"}""")
+        assertEquals(finished(id, null, "2018"), year.bodyAsText())
+        val exact = client.send(session, HttpMethod.Put, "reads/$id", """{"finishedOn":"2018-05-01"}""")
+        assertEquals(finished(id, null, "2018-05-01"), exact.bodyAsText())
+
+        val read = client.send(session, HttpMethod.Post, "books/$book/reads", """{"startedOn":"2025-03-01"}""").id()
+        client.send(session, HttpMethod.Post, "reads/$read/reading-sessions", """{"date":"2025-03-02","page":10}""")
+        val unfinished = client.send(session, HttpMethod.Post, "reads/$read/finish", """{"finishedOn":"2025"}""")
+        assertEquals(setOf("finishedOn"), unfinished.errorFields())
+        client.send(session, HttpMethod.Post, "reads/$read/finish", """{"finishedOn":"2025-04-01"}""")
+        val refused = client.send(session, HttpMethod.Put, "reads/$read", """{"finishedOn":"2025"}""")
+        assertEquals(HttpStatusCode.BadRequest, refused.status)
+        assertEquals(setOf("finishedOn"), refused.errorFields())
     }
 
     @Test

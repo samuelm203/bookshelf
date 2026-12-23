@@ -24,7 +24,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
-private val EARLIEST_DATE = LocalDate.of(1900, 1, 1)
+val EARLIEST_DATE: LocalDate = LocalDate.of(1900, 1, 1)
 
 /** Status of a Book or, except for Want to Read, of a Read. Derived rather than stored. */
 @Serializable
@@ -66,15 +66,17 @@ private data class RatingInput(val rating: JsonElement? = null) {
     fun stars(): Int? = (rating as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull?.takeIf { it in 1..5 }
 }
 
-/** Dates as entered, in ISO form. Which of them are needed depends on the request. */
+/** Dates as entered, in ISO form. Which of them are needed, and whether a year will do, depends on the request. */
 @Serializable
 private data class ReadDates(val startedOn: String? = null, val finishedOn: String? = null) {
     fun tidied() = ReadDates(startedOn?.trim()?.ifEmpty { null }, finishedOn?.trim()?.ifEmpty { null })
 
     /** What is wrong with these tidied dates, by field; empty if nothing is. */
-    fun problems(required: String?, clock: Clock): Map<String, String> = buildMap {
-        for ((field, text) in mapOf("startedOn" to startedOn, "finishedOn" to finishedOn)) {
-            if (text != null || field == required) dateProblem(text, clock)?.let { put(field, it) }
+    fun problems(required: String?, mayBeYear: Boolean, clock: Clock): Map<String, String> = buildMap {
+        if (startedOn != null || required == "startedOn") dateProblem(startedOn, clock)?.let { put("startedOn", it) }
+        if (finishedOn != null || required == "finishedOn") {
+            val problem = if (mayBeYear) FinishDate.problem(finishedOn, clock) else dateProblem(finishedOn, clock)
+            problem?.let { put("finishedOn", it) }
         }
     }
 }
@@ -88,11 +90,13 @@ fun dateProblem(text: String?, clock: Clock): String? {
     }
     return when {
         date < EARLIEST_DATE -> "Enter a date from ${EARLIEST_DATE.year} or later."
-        // The Owner's day may be ahead of the server's, but by no more than one.
-        date > LocalDate.now(clock).plusDays(1) -> "This date is in the future."
+        date > latestDate(clock) -> "This date is in the future."
         else -> null
     }
 }
+
+/** The Owner's day may be ahead of the server's, but by no more than one. */
+fun latestDate(clock: Clock): LocalDate = LocalDate.now(clock).plusDays(1)
 
 fun Route.reads(books: BookStore, reads: ReadStore, sessions: Sessions, clock: Clock) {
     route("/books/{id}/reads") {
@@ -109,17 +113,19 @@ fun Route.reads(books: BookStore, reads: ReadStore, sessions: Sessions, clock: C
     }
 
     post("/books/{id}/past-reads") {
-        val dates = call.receiveDates(required = "finishedOn", clock) ?: return@post
+        val dates = call.receiveDates(required = "finishedOn", clock, mayBeYear = true) ?: return@post
         call.respondToChange(HttpStatusCode.Created) {
-            reads.record(it, dates.startedOn?.let(LocalDate::parse), LocalDate.parse(dates.finishedOn))
+            reads.record(it, dates.startedOn?.let(LocalDate::parse), FinishDate.parse(dates.finishedOn!!))
         }
     }
 
     route("/reads/{id}") {
         put {
             // Whether a start date is needed depends on the Read.
-            val dates = call.receiveDates(required = null, clock) ?: return@put
-            call.respondToChange { reads.correct(it, dates.startedOn?.let(LocalDate::parse), dates.finishedOn?.let(LocalDate::parse)) }
+            val dates = call.receiveDates(required = null, clock, mayBeYear = true) ?: return@put
+            call.respondToChange {
+                reads.correct(it, dates.startedOn?.let(LocalDate::parse), dates.finishedOn?.let(FinishDate::parse))
+            }
         }
 
         post("/pause") { call.respondToChange { reads.setPaused(it, true) } }
@@ -153,9 +159,9 @@ fun Route.reads(books: BookStore, reads: ReadStore, sessions: Sessions, clock: C
 private fun ApplicationCall.id(): Long? = parameters["id"]?.toLongOrNull()
 
 /** Reads valid dates, or answers the request with what is wrong and returns null. */
-private suspend fun ApplicationCall.receiveDates(required: String?, clock: Clock): ReadDates? {
+private suspend fun ApplicationCall.receiveDates(required: String?, clock: Clock, mayBeYear: Boolean = false): ReadDates? {
     val dates = receive<ReadDates>().tidied()
-    val problems = dates.problems(required, clock)
+    val problems = dates.problems(required, mayBeYear, clock)
     if (problems.isEmpty()) return dates
     respond(HttpStatusCode.BadRequest, ProblemsResponse(problems))
     return null
