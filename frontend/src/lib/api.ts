@@ -24,7 +24,7 @@ export type CatalogueBook = { details: BookDetails; cover: string | null }
 
 export type CatalogueResults = {
   results: CatalogueBook[]
-  /** Name of the catalogue the results are from. */
+  /** Names of the catalogues the results are from. */
   source: string | null
   /** Whether a catalogue failed, so that there may be more to find. */
   incomplete: boolean
@@ -53,7 +53,7 @@ export type BookText = BookTextDetails & { id: number }
 /** Which of the two a text is, as in the API's paths. */
 export type BookTextKind = 'notes' | 'quotes'
 
-export type FieldErrors = Partial<Record<keyof BookDetails | keyof ReadDates | keyof BookTextDetails | keyof ReadingSessionDetails | 'rating' | 'books', string>>
+export type FieldErrors = Partial<Record<keyof BookDetails | keyof ReadDates | keyof BookTextDetails | keyof ReadingSessionDetails | 'rating' | 'books' | 'q', string>>
 
 export class ApiError extends Error {
   readonly status: number

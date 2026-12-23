@@ -10,11 +10,15 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.readByteArray
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.slf4j.LoggerFactory
 import java.io.Closeable
@@ -35,36 +39,57 @@ private class CatalogueException(message: String) : Exception(message)
 sealed interface SearchOutcome {
     /** [incomplete] if one of the catalogues failed. */
     data class Answered(val books: List<CatalogueBook>, val source: String?, val incomplete: Boolean) : SearchOutcome
+
     /** Every catalogue failed. */
     data object Unavailable : SearchOutcome
 }
 
-/** The outside catalogues, asked one after the other until one finds something. */
+/** The outside catalogues, asked at the same time. */
 class Catalogues(engine: HttpClientEngine, googleKey: String?, private val timeout: Duration = 5.seconds) : Closeable {
     private val catalogues: List<Catalogue> = listOfNotNull(OpenLibrary, googleKey?.let(::GoogleBooks))
 
     // Redirects are followed by hand, to check where they lead.
     private val http = HttpClient(engine) { followRedirects = false }
 
-    suspend fun search(text: String, currentYear: Int): SearchOutcome {
-        val query = catalogueQuery(text)
+    suspend fun search(text: String, language: String?, currentYear: Int): SearchOutcome {
+        val query = catalogueQuery(text, language)
         // Nothing but punctuation is in no catalogue.
-        if (query == CatalogueQuery.Words("")) return SearchOutcome.Answered(emptyList(), source = null, incomplete = false)
-        var failures = 0
-        for (catalogue in catalogues) {
-            val books = attempt("Searching ${catalogue.name}", timeout) {
-                val answer = get(catalogue.searchUrl(query), catalogue.searchHeaders) { it.body(MAX_ANSWER) }
-                catalogue.parse(Json.parseToJsonElement(answer.decodeToString()).jsonObject, query)
-                    .mapNotNull { book -> book.details.tidied().withoutProblems(currentYear)?.let { book.copy(details = it) } }
-            }
-            when {
-                books == null -> failures++
-                books.isNotEmpty() -> return SearchOutcome.Answered(books, catalogue.name, incomplete = failures > 0)
-            }
+        if (query is CatalogueQuery.Words && query.text.isEmpty()) return SearchOutcome.Answered(emptyList(), source = null, incomplete = false)
+        val (answers, pageCount) = coroutineScope {
+            val answers = catalogues.map { async { ask(it, query, currentYear) } }
+            val pageCounts = catalogues.map { async { (query as? CatalogueQuery.Isbn)?.let { isbn -> pageCount(it, isbn.isbn13) } } }
+            answers.awaitAll() to pageCounts.awaitAll().firstNotNullOfOrNull { it }
         }
-        if (failures == catalogues.size) return SearchOutcome.Unavailable
-        return SearchOutcome.Answered(emptyList(), source = null, incomplete = failures > 0)
+        val found = answers.filterNotNull()
+        if (found.isEmpty()) return SearchOutcome.Unavailable
+        val books = when (query) {
+            is CatalogueQuery.Isbn -> listOfNotNull(sameEdition(found.flatten(), pageCount))
+            is CatalogueQuery.Words -> bestFirst(found, query.text)
+        }
+        return SearchOutcome.Answered(
+            books.mapNotNull { it.withTypicalPageCount().tidied(currentYear) },
+            source = catalogues.filterIndexed { index, _ -> !answers[index].isNullOrEmpty() }
+                .joinToString(" and ") { it.name }.ifEmpty { null },
+            incomplete = found.size < catalogues.size,
+        )
     }
+
+    /** What one catalogue finds; null if it fails. */
+    private suspend fun ask(catalogue: Catalogue, query: CatalogueQuery, currentYear: Int): List<CatalogueBook>? =
+        attempt("Searching ${catalogue.name}", timeout) {
+            catalogue.parse(json(catalogue.searchUrl(query), catalogue), query).mapNotNull { it.tidied(currentYear) }
+        }
+
+    private suspend fun pageCount(catalogue: Catalogue, isbn13: String): Int? {
+        val url = catalogue.pageCountUrl(isbn13) ?: return null
+        // In a list, because not knowing it is no failure.
+        return attempt("Asking ${catalogue.name} for a number of pages", timeout) {
+            listOfNotNull(catalogue.parsePageCount(json(url, catalogue), isbn13))
+        }?.firstOrNull()
+    }
+
+    private suspend fun json(url: String, catalogue: Catalogue): JsonObject =
+        Json.parseToJsonElement(get(url, catalogue.searchHeaders) { it.body(MAX_ANSWER) }.decodeToString()).jsonObject
 
     /** Fetches the cover a [CatalogueBook] names; null if there is no such cover or it cannot be had. */
     suspend fun cover(cover: String, small: Boolean = false): CoverImage? {
@@ -104,6 +129,11 @@ class Catalogues(engine: HttpClientEngine, googleKey: String?, private val timeo
 
     override fun close() = http.close()
 }
+
+private fun CatalogueBook.tidied(currentYear: Int): CatalogueBook? =
+    details.tidied().withoutProblems(currentYear)?.let { copy(details = it) }
+
+private fun CatalogueBook.withTypicalPageCount() = copy(details = details.copy(pageCount = details.pageCount ?: typicalPageCount))
 
 private suspend fun HttpResponse.body(limit: Int): ByteArray {
     if (!status.isSuccess()) throw CatalogueException("Status ${status.value}")

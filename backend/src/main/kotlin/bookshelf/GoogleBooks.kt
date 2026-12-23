@@ -17,7 +17,7 @@ class GoogleBooks(key: String) : Catalogue {
             is CatalogueQuery.Isbn -> "isbn:${query.isbn13}"
             is CatalogueQuery.Words -> query.text
         }
-        return "https://www.googleapis.com/books/v1/volumes?q=${q.encodeURLParameter()}&printType=books&maxResults=10"
+        return "https://www.googleapis.com/books/v1/volumes?q=${q.encodeURLParameter()}&printType=books&maxResults=40"
     }
 
     override fun parse(answer: JsonObject, query: CatalogueQuery): List<CatalogueBook> {
@@ -25,12 +25,14 @@ class GoogleBooks(key: String) : Catalogue {
         require("items" in answer || answer.numberAt("totalItems") != null) { "The answer has no items." }
         return answer.objectsAt("items").mapNotNull { volume ->
             val info = volume.objectAt("volumeInfo") ?: return@mapNotNull null
+            val isbns = info.objectsAt("industryIdentifiers").mapNotNull { it.textAt("identifier")?.let(::toIsbn13) }
+            // Google sometimes answers with other Books than the one that was asked for.
+            if (query is CatalogueQuery.Isbn && isbns.isNotEmpty() && query.isbn13 !in isbns) return@mapNotNull null
             CatalogueBook(
                 BookDetails(
                     title = info.textAt("title").orEmpty(),
                     authors = info.textsAt("authors"),
-                    isbn = (query as? CatalogueQuery.Isbn)?.isbn13
-                        ?: info.objectsAt("industryIdentifiers").firstNotNullOfOrNull { it.textAt("identifier")?.let(::toIsbn13) },
+                    isbn = (query as? CatalogueQuery.Isbn)?.isbn13 ?: isbns.firstOrNull(),
                     // publishedDate is that of the edition, not of the work, so the year stays open.
                     firstPublished = null,
                     publisher = info.textAt("publisher"),

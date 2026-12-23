@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import {
@@ -20,6 +21,9 @@ import { byHand, looksLikeIsbn } from '@/lib/isbn'
 import { languageName } from '@/lib/languages'
 import { catalogueQuery } from '@/lib/queries'
 
+/** How many results are shown at once. */
+const PAGE = 10
+
 type SearchProps = {
   /** Whether choosing a Book would replace something the Owner has entered. */
   asksFirst: boolean
@@ -30,11 +34,13 @@ type SearchProps = {
   onScan?: (isbn: string) => void
 }
 
-/** Finds Books in the catalogues by title or ISBN, so that the Owner need not type their details. */
+/** Finds Books in the catalogues by title, author or ISBN, so that the Owner need not type their details. */
 export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false, onScan }: SearchProps) {
   const [text, setText] = useState('')
   const [searched, setSearched] = useState('')
   const search = useQuery(catalogueQuery(searched))
+  const [shown, setShown] = useState(PAGE)
+  const list = useRef<HTMLUListElement>(null)
   const [isScanning, setIsScanning] = useState(false)
   const scanButton = useRef<HTMLButtonElement>(null)
   // The Book waiting for the Owner's consent stays while the dialog fades out.
@@ -48,6 +54,7 @@ export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false, onSca
     const next = text.trim()
     if (next === searched && search.isError) search.refetch()
     setSearched(next)
+    setShown(PAGE)
   }
 
   function searchFor(isbn: string) {
@@ -55,6 +62,13 @@ export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false, onSca
     scanButton.current?.focus()
     setText(isbn)
     setSearched(isbn)
+    setShown(PAGE)
+  }
+
+  function showMore() {
+    // The button may be gone afterwards, so the focus moves on to the first new result.
+    flushSync(() => setShown(shown + PAGE))
+    list.current?.children[shown]?.querySelector('button')?.focus()
   }
 
   function choose(book: CatalogueBook, result: HTMLElement) {
@@ -77,7 +91,7 @@ export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false, onSca
   return (
     <section aria-label="Search the catalogues" data-pond="calm" className="surface-soft mt-10 p-5 sm:p-7">
       <form role="search" onSubmit={submit} className="grid gap-2">
-        <Label htmlFor="catalogue-search">Title or ISBN</Label>
+        <Label htmlFor="catalogue-search">Title, author or ISBN</Label>
         <div className="flex gap-2">
           <Input
             ref={input}
@@ -111,6 +125,10 @@ export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false, onSca
             setIsScanning(false)
             scanButton.current?.focus()
           }}
+          onType={() => {
+            setIsScanning(false)
+            input.current?.focus()
+          }}
         />
       )}
       <div role="status" className="mt-4 empty:hidden">
@@ -119,13 +137,18 @@ export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false, onSca
         {!search.isFetching && search.error && <p className="problem">{searchErrorMessage(search.error)}</p>}
       </div>
       {!search.isFetching && search.data && search.data.results.length > 0 && (
-        <ul className="mt-2 divide-y-2 divide-current/35">
-          {search.data.results.map((book, index) => (
+        <ul ref={list} className="mt-2 divide-y-2 divide-current/35">
+          {search.data.results.slice(0, shown).map((book, index) => (
             <li key={index}>
               <Result book={book} onChoose={(result) => choose(book, result)} />
             </li>
           ))}
         </ul>
+      )}
+      {!search.isFetching && search.data && search.data.results.length > shown && (
+        <Button type="button" variant="outline" className="mt-4" onClick={showMore}>
+          Show more
+        </Button>
       )}
       {!search.isFetching && search.data?.results.length === 0 && looksLikeIsbn(searched) && (
         <Button
@@ -169,6 +192,7 @@ function Outcome({ results: { results, source, incomplete }, isRepeated }: { res
     return (
       <p>
         From {source}. {isRepeated ? 'Choose a book to put it on your list.' : 'Choose a book to fill in its details.'}
+        {incomplete && ' One of the catalogues could not be reached, so there may be more.'}
       </p>
     )
   }
@@ -190,6 +214,7 @@ function Outcome({ results: { results, source, incomplete }, isRepeated }: { res
 
 function searchErrorMessage(error: Error): string {
   const status = error instanceof ApiError ? error.status : null
+  if (error instanceof ApiError && error.fieldErrors.q) return error.fieldErrors.q
   if (status === 401) return 'Your session has ended. Log in again in another tab, then search.'
   if (status === 503) return 'The catalogues cannot be reached right now. You can still enter a book by hand.'
   return 'Searching failed. Check your connection and try again, or enter the book by hand.'
