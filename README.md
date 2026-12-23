@@ -1,4 +1,4 @@
-# Bookshelf
+# bookshelf
 
 A personal website for tracking the books you read. One Owner keeps the shelf, everyone else sees the covers, titles and authors on it.
 

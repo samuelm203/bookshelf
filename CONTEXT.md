@@ -1,4 +1,4 @@
-# Bookshelf
+# bookshelf
 
 A personal website on which one person tracks the books they read, and which others can look at.
 

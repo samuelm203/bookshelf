@@ -16,4 +16,4 @@ sed -i '/^BOOKSHELF_PASSWORD_HASH=/d' "$SETTINGS"
 printf "BOOKSHELF_PASSWORD_HASH='%s'\n" "$hash" >>"$SETTINGS"
 
 compose up -d
-wait_until_healthy && echo "The password is set and Bookshelf is running."
+wait_until_healthy && echo "The password is set and bookshelf is running."

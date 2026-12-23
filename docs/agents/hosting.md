@@ -1,6 +1,6 @@
 # Hosting
 
-Bookshelf runs on a free Oracle Cloud server, not on Railway. `deploy/README.md` describes the setup and daily use,
+bookshelf runs on a free Oracle Cloud server, not on Railway. `deploy/README.md` describes the setup and daily use,
 `docs/adr/0003-host-on-an-oracle-free-server.md` the reasons.
 
 - Agents have no access to the server. Whatever must be done there, the user does; give exact commands.

@@ -229,7 +229,7 @@ class CatalogueSearchTest {
 
             val request = fake.requests.single()
             assertEquals("https", request.url.protocol.name)
-            assertEquals("Bookshelf", request.headers[HttpHeaders.UserAgent])
+            assertEquals("bookshelf", request.headers[HttpHeaders.UserAgent])
             // Without the key of the work, Open Library leaves out its editions.
             assertTrue("key" in request.url.parameters["fields"].orEmpty().split(","))
         }
