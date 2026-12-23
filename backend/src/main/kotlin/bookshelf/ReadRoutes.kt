@@ -150,8 +150,7 @@ fun Route.reads(books: BookStore, reads: ReadStore, sessions: Sessions, clock: C
         delete("/rating") { call.respondToChange { reads.rate(it, null) } }
 
         delete {
-            val deleted = call.id()?.let { reads.delete(it) } ?: false
-            call.respond(if (deleted) HttpStatusCode.NoContent else HttpStatusCode.NotFound)
+            call.respondRemoval(call.id()?.let { reads.delete(it, call.discardsTimer()) })
         }
     }
 }

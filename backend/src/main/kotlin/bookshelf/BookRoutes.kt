@@ -103,8 +103,7 @@ fun Route.books(
         }
 
         delete {
-            val removed = call.bookId()?.let { store.remove(it) } ?: false
-            call.respond(if (removed) HttpStatusCode.NoContent else HttpStatusCode.NotFound)
+            call.respondRemoval(call.bookId()?.let { store.remove(it, call.discardsTimer()) })
         }
     }
 }
@@ -122,6 +121,17 @@ private suspend fun ApplicationCall.receiveDetails(clock: Clock): BookDetails? {
 
 /** Whether the Owner has seen the warning about duplicates and wants to save anyway. */
 private fun ApplicationCall.allowsDuplicate() = request.queryParameters["allowDuplicate"] == "true"
+
+/** Whether the Owner has seen that a running Timer is lost and wants to go on. */
+fun ApplicationCall.discardsTimer() = request.queryParameters["discardTimer"] == "true"
+
+suspend fun ApplicationCall.respondRemoval(removal: Removal?) = respond(
+    when (removal) {
+        Removal.DONE -> HttpStatusCode.NoContent
+        Removal.TIMER_RUNS -> HttpStatusCode.Conflict
+        Removal.NOT_FOUND, null -> HttpStatusCode.NotFound
+    },
+)
 
 private suspend fun ApplicationCall.respondSaved(
     result: SaveResult,

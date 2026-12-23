@@ -42,6 +42,7 @@ fun Application.bookshelf(
             reads(books, reads, sessions, clock)
             val readingSessions = ReadingSessionStore(database)
             readingSessions(readingSessions, sessions, clock)
+            timer(TimerStore(database, books), sessions, clock)
             statistics(books, reads, readingSessions, sessions, clock)
             covers(covers)
             catalogueSearch(catalogues, sessions, clock)

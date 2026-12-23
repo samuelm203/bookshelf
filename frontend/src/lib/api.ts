@@ -144,9 +144,10 @@ export async function removeCover(bookId: number): Promise<void> {
   }
 }
 
-export async function removeBook(id: number): Promise<void> {
+/** Refused while a Timer runs for the Book, unless it may be lost. */
+export async function removeBook(id: number, discardTimer: boolean): Promise<void> {
   try {
-    await request(`/books/${id}`, { method: 'DELETE' })
+    await request(`/books/${id}?discardTimer=${discardTimer}`, { method: 'DELETE' })
   } catch (error) {
     // It was already removed elsewhere, which is what we want.
     if (!(error instanceof ApiError && error.status === 404)) throw error
@@ -217,9 +218,10 @@ export async function rateRead(id: number, rating: number | null): Promise<void>
 }
 
 /** Deletes a Read; one that is already gone counts as deleted. */
-export async function deleteRead(id: number): Promise<void> {
+/** Refused while a Timer runs for the Read, unless it may be lost. */
+export async function deleteRead(id: number, discardTimer: boolean): Promise<void> {
   try {
-    await request(`/reads/${id}`, { method: 'DELETE' })
+    await request(`/reads/${id}?discardTimer=${discardTimer}`, { method: 'DELETE' })
   } catch (error) {
     if (!(error instanceof ApiError && error.status === 404)) throw error
   }
@@ -291,6 +293,52 @@ export async function saveReadingSession(readId: number, id: number | null, deta
 export async function removeReadingSession(readId: number, id: number): Promise<void> {
   try {
     await request(`/reads/${readId}/reading-sessions/${id}`, { method: 'DELETE' })
+  } catch (error) {
+    // Already gone, which is what we want.
+    if (!(error instanceof ApiError && error.status === 404)) throw error
+  }
+}
+
+/** The clock that runs while the Owner reads. */
+export type Timer = {
+  id: number
+  bookId: number
+  readId: number
+  title: string
+  /** The day it was started, as an ISO date. */
+  date: string
+  /** Up to the moment of the answer. */
+  elapsedSeconds: number
+  pageCount: number | null
+  /** How far the Read had got before, if that is known. */
+  page: number | null
+  percentage: number | null
+}
+
+/** The running Timer, of which there is at most one. Only the Owner may ask for it. */
+export async function getTimer(): Promise<Timer | null> {
+  const body: { timer: Timer | null } = await (await request('/timer')).json()
+  return body.timer
+}
+
+/** Starts a Timer, and with it a Read of the Book unless one is open. Refused while another one runs. */
+export async function startTimer(bookId: number, date: string): Promise<void> {
+  await request(`/books/${bookId}/timer`, withJson('POST', { date }))
+}
+
+/** What becomes of a Read when its Timer is stopped, apart from getting a Reading Session. */
+export type Outcome = 'finish' | 'pause' | null
+
+export async function stopTimer(
+  id: number,
+  details: { session: ReadingSessionDetails; outcome: Outcome; rating: number | null },
+): Promise<void> {
+  await request(`/timer/${id}/stop`, withJson('POST', details))
+}
+
+export async function discardTimer(id: number): Promise<void> {
+  try {
+    await request(`/timer/${id}`, { method: 'DELETE' })
   } catch (error) {
     // Already gone, which is what we want.
     if (!(error instanceof ApiError && error.status === 404)) throw error

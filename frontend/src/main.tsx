@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import './index.css'
 import { ScrollToTop } from '@/components/ScrollToTop'
+import { WithTimer } from '@/components/TimerBar'
 import { AddBookPage, EditBookPage } from '@/pages/BookFormPage'
 import { BookPage } from '@/pages/BookPage'
 import { LoginPage } from '@/pages/LoginPage'
@@ -25,16 +26,18 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <ScrollToTop />
-        <Routes>
-          <Route path="/" element={<ShelfPage />} />
-          <Route path="/books/new" element={<AddBookPage />} />
-          <Route path="/books/new/many" element={<ManyBooksPage />} />
-          <Route path="/books/:id" element={<BookPage />} />
-          <Route path="/books/:id/edit" element={<EditBookPage />} />
-          <Route path="/statistics" element={<StatisticsPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <WithTimer>
+          <Routes>
+            <Route path="/" element={<ShelfPage />} />
+            <Route path="/books/new" element={<AddBookPage />} />
+            <Route path="/books/new/many" element={<ManyBooksPage />} />
+            <Route path="/books/:id" element={<BookPage />} />
+            <Route path="/books/:id/edit" element={<EditBookPage />} />
+            <Route path="/statistics" element={<StatisticsPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </WithTimer>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

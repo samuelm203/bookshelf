@@ -23,7 +23,7 @@ import { Button } from '@/components/ui/button'
 import { ApiError, removeBook, type Book } from '@/lib/api'
 import { formatYear } from '@/lib/format'
 import { languageName } from '@/lib/languages'
-import { bookQuery, isNotFound, isUnauthorized, shelfQuery, useIsOwner } from '@/lib/queries'
+import { bookQuery, isNotFound, isUnauthorized, shelfQuery, timerQuery, useIsOwner, useTimer } from '@/lib/queries'
 
 export function BookPage() {
   const { id = '' } = useParams()
@@ -115,7 +115,7 @@ function BookView({ book }: { book: Book }) {
       </div>
       <div className="mt-14 grid items-start gap-x-[clamp(1.75rem,8vw,8rem)] gap-y-10 lg:grid-cols-2">
         <div className="min-w-0 lg:col-span-2">
-          <Reads key={book.id} bookId={book.id} />
+          <Reads key={book.id} bookId={book.id} title={book.title} />
         </div>
         {known.length > 0 && (
           <section data-pond="calm" className="surface-pale p-5 sm:p-7 lg:col-span-2 lg:max-w-1/2">
@@ -146,9 +146,13 @@ function RemoveButton({ book }: { book: Book }) {
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const hasTimer = useTimer().data?.bookId === book.id
   const mutation = useMutation({
-    mutationFn: () => removeBook(book.id),
+    mutationFn: () => removeBook(book.id, hasTimer),
+    // A Timer may have been started elsewhere, which this dialog then has to say.
+    onError: () => queryClient.invalidateQueries({ queryKey: timerQuery.queryKey }),
     onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: timerQuery.queryKey })
       await queryClient.invalidateQueries({ queryKey: shelfQuery.queryKey })
       await navigate('/', { replace: true })
       queryClient.removeQueries({ queryKey: bookQuery(String(book.id)).queryKey })
@@ -172,6 +176,7 @@ function RemoveButton({ book }: { book: Book }) {
           <AlertDialogDescription>
             {belongings} are deleted for good.
             <NotesAndQuotesLoss bookId={book.id} />
+            {hasTimer && ' Its timer is running, and that time is lost as well.'}
           </AlertDialogDescription>
           {mutation.isError && (
             <p role="alert" className="problem">
