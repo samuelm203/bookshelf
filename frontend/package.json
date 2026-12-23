@@ -7,8 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview",
-    "prototype": "vite --config prototype/vite.config.ts"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@fontsource-variable/handjet": "^5.3.2",
