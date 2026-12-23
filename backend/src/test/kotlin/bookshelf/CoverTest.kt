@@ -42,8 +42,8 @@ class CoverTest {
             val unchanged = client.get("/api/books/$id/cover") { header(HttpHeaders.IfNoneMatch, cover.headers[HttpHeaders.ETag]!!) }
             assertEquals(HttpStatusCode.NotModified, unchanged.status)
 
-            assertEquals("true", client.get("/api/books/$id").json().getValue("hasCover").toString())
-            assertEquals("false", client.get("/api/books/$plain").json().getValue("hasCover").toString())
+            assertEquals("true", client.owner().get("/api/books/$id").json().getValue("hasCover").toString())
+            assertEquals("false", client.owner().get("/api/books/$plain").json().getValue("hasCover").toString())
             assertEquals(
                 listOf("true", "false"),
                 client.get("/api/shelf").json().getValue("books").jsonArray.map { it.jsonObject.getValue("hasCover").toString() },
@@ -170,7 +170,7 @@ class CoverTest {
             assertEquals(HttpStatusCode.NoContent, owner.removeCover(id).status)
             assertEquals(HttpStatusCode.NotFound, owner.removeCover(id).status)
             assertEquals(HttpStatusCode.NotFound, client.get("/api/books/$id/cover").status)
-            assertEquals("false", client.get("/api/books/$id").json().getValue("hasCover").toString())
+            assertEquals("false", client.owner().get("/api/books/$id").json().getValue("hasCover").toString())
             assertEquals(HttpStatusCode.OK, client.get("/api/books/$other/cover").status)
         }
     }

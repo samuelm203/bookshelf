@@ -39,16 +39,30 @@ function Books({ books }: { books: ShelfBook[] }) {
     <ul className="grid grid-cols-2 gap-x-6 gap-y-10 pt-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
       {books.map((book) => (
         <li key={book.id}>
-          <Link to={`/books/${book.id}`} className="group block rounded-sm outline-offset-8">
-            <Cover {...book} className="transition-transform group-hover:-translate-y-1 motion-reduce:transform-none" />
-            <p className="font-heading mt-4 line-clamp-2 text-lg leading-snug wrap-anywhere">{book.title}</p>
-            <p className="line-clamp-2 text-sm wrap-anywhere">{book.authors.join(', ')}</p>
-            <StatusLabel status={book.status} />
-            {book.rating && <Stars rating={book.rating} />}
-          </Link>
+          {/* Only the Owner is told the status, and only the Owner can open a Book. */}
+          {book.status ? (
+            <Link to={`/books/${book.id}`} className="group block rounded-sm outline-offset-8">
+              <Tile book={book} />
+              <StatusLabel status={book.status} />
+              {book.rating && <Stars rating={book.rating} />}
+            </Link>
+          ) : (
+            <Tile book={book} />
+          )}
         </li>
       ))}
     </ul>
+  )
+}
+
+/** What everyone sees of a Book. */
+function Tile({ book }: { book: ShelfBook }) {
+  return (
+    <>
+      <Cover {...book} className="transition-transform group-hover:-translate-y-1 motion-reduce:transform-none" />
+      <p className="font-heading mt-4 line-clamp-2 text-lg leading-snug wrap-anywhere">{book.title}</p>
+      <p className="line-clamp-2 text-sm wrap-anywhere">{book.authors.join(', ')}</p>
+    </>
   )
 }
 

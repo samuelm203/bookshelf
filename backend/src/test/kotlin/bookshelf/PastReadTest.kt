@@ -1,7 +1,6 @@
 package bookshelf
 
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
@@ -26,8 +25,8 @@ private suspend fun HttpClient.send(session: String, method: HttpMethod, path: S
 
 private suspend fun HttpClient.session() = login(PASSWORD).sessionCookie().value
 private suspend fun HttpClient.addBook(title: String) = owner().add("""{"title":"$title"}""").id()
-private suspend fun HttpClient.reads(book: Long) = get("/api/books/$book/reads").bodyAsText()
-private suspend fun HttpClient.status(book: Long) = get("/api/books/$book").json().getValue("status").jsonPrimitive.content
+private suspend fun HttpClient.reads(book: Long) = owner().get("/api/books/$book/reads").bodyAsText()
+private suspend fun HttpClient.status(book: Long) = owner().get("/api/books/$book").json().getValue("status").jsonPrimitive.content
 private suspend fun HttpResponse.errorFields() = json().getValue("errors").jsonObject.keys
 
 private fun finished(id: Long, started: String?, finished: String) =
@@ -35,7 +34,7 @@ private fun finished(id: Long, started: String?, finished: String) =
 
 class PastReadTest {
     @Test
-    fun `a past Read needs only a finish date and reads like any finished one to a Visitor`() = bookshelfTest {
+    fun `a past Read needs only a finish date and reads like any finished one`() = bookshelfTest {
         val (dune, emma) = listOf("Dune", "Emma").map { client.addBook(it) }
         val session = client.session()
 

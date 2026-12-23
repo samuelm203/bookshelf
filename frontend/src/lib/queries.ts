@@ -12,6 +12,9 @@ import {
   type BookTextKind,
 } from '@/lib/api'
 
+/** Tries once more, unless the server has understood the request and refused it. */
+const retry = (failures: number, error: Error) => failures < 1 && !(error instanceof ApiError && error.status < 500)
+
 export const shelfQuery = queryOptions({ queryKey: ['shelf'], queryFn: getShelf })
 
 export const sessionQuery = queryOptions({ queryKey: ['session'], queryFn: getSession })
@@ -20,7 +23,7 @@ export const bookQuery = (id: string) =>
   queryOptions({
     queryKey: ['book', id],
     queryFn: () => getBook(id),
-    retry: (failures, error) => failures < 1 && !isNotFound(error),
+    retry,
   })
 
 export const bookTextsQuery = (kind: BookTextKind, bookId: number) =>
@@ -29,7 +32,7 @@ export const bookTextsQuery = (kind: BookTextKind, bookId: number) =>
     queryFn: () => getBookTexts(kind, bookId),
     // Editing starts from what is listed, so never list an old copy when coming back to the page.
     gcTime: 0,
-    retry: (failures, error) => failures < 1 && !(error instanceof ApiError && error.status < 500),
+    retry,
   })
 
 /** The Notes or Quotes of a Book, for use in what only the Owner sees. */
@@ -63,7 +66,7 @@ export const readsQuery = (bookId: string) =>
   queryOptions({
     queryKey: [...bookQuery(bookId).queryKey, 'reads'],
     queryFn: () => getReads(bookId),
-    retry: (failures, error) => failures < 1 && !isNotFound(error),
+    retry,
   })
 
 /** Below the Read's Book, so whatever refreshes the Book does the same to the sessions. Only the Owner may ask. */
@@ -73,7 +76,7 @@ export const readingSessionsQuery = (bookId: number, readId: number) =>
     queryFn: () => getReadingSessions(readId),
     // They are converted with the page count, which may be edited elsewhere, and editing starts from what is listed.
     gcTime: 0,
-    retry: (failures, error) => failures < 1 && !(error instanceof ApiError && error.status < 500),
+    retry,
   })
 
 export const statisticsQuery = queryOptions({
@@ -81,9 +84,11 @@ export const statisticsQuery = queryOptions({
   queryFn: getStatistics,
   // Follows from reads and sessions, so it is loaded anew each time.
   gcTime: 0,
-  retry: (failures, error) => failures < 1 && !(error instanceof ApiError && error.status < 500),
+  retry,
 })
 
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404
+
+export const isUnauthorized = (error: unknown) => error instanceof ApiError && error.status === 401
 
 export const useIsOwner = () => useQuery(sessionQuery).data?.owner ?? false

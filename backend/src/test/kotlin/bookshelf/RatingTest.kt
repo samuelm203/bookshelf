@@ -1,7 +1,6 @@
 package bookshelf
 
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
@@ -38,17 +37,17 @@ private class Rater(private val client: HttpClient, private val session: String)
 private suspend fun HttpClient.rater() = Rater(this, login(PASSWORD).sessionCookie().value)
 private suspend fun HttpClient.addBook(title: String) = owner().add("""{"title":"$title"}""").id()
 
-/** The Ratings of a Book's Reads as a Visitor sees them, by Read. */
+/** The Ratings of a Book's Reads by Read. */
 private suspend fun HttpClient.ratings(book: Long): Map<Long, Int?> =
-    get("/api/books/$book/reads").json().getValue("reads").jsonArray.map { it.jsonObject }.associate {
+    owner().get("/api/books/$book/reads").json().getValue("reads").jsonArray.map { it.jsonObject }.associate {
         it.getValue("id").jsonPrimitive.content.toLong() to it["rating"]?.jsonPrimitive?.content?.toInt()
     }
 
 private suspend fun HttpClient.bookRating(book: Long) =
-    get("/api/books/$book").json()["rating"]?.jsonPrimitive?.content?.toInt()
+    owner().get("/api/books/$book").json()["rating"]?.jsonPrimitive?.content?.toInt()
 
 private suspend fun HttpClient.shelfRatings(): Map<String, Int?> =
-    get("/api/shelf").json().getValue("books").jsonArray.map { it.jsonObject }.associate {
+    owner().get("/api/shelf").json().getValue("books").jsonArray.map { it.jsonObject }.associate {
         it.getValue("title").jsonPrimitive.content to it["rating"]?.jsonPrimitive?.content?.toInt()
     }
 

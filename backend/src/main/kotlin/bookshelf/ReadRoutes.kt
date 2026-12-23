@@ -94,9 +94,10 @@ fun dateProblem(text: String?, clock: Clock): String? {
     }
 }
 
-fun Route.reads(books: BookStore, reads: ReadStore, clock: Clock) {
+fun Route.reads(books: BookStore, reads: ReadStore, sessions: Sessions, clock: Clock) {
     route("/books/{id}/reads") {
         get {
+            if (!call.isOwner(sessions)) return@get call.respond(HttpStatusCode.Unauthorized)
             val book = call.id()?.let { books.find(it) } ?: return@get call.respond(HttpStatusCode.NotFound)
             call.respond(ReadsResponse(reads.of(book.id).map { it.toResponse() }))
         }

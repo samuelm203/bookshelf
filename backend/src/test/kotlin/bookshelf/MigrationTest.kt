@@ -1,6 +1,5 @@
 package bookshelf
 
-import io.ktor.client.request.get
 import kotlinx.serialization.json.jsonPrimitive
 import org.flywaydb.core.Flyway
 import org.sqlite.SQLiteDataSource
@@ -22,7 +21,7 @@ class MigrationTest {
         },
     ) {
         assertEquals(listOf("Dune", "Emma"), client.shelfTitles())
-        assertEquals("Emma", client.get("/api/books/7").json().getValue("title").jsonPrimitive.content)
+        assertEquals("Emma", client.owner().get("/api/books/7").json().getValue("title").jsonPrimitive.content)
         assertEquals(8, client.owner().add("""{"title":"Middlemarch"}""").id())
     }
 }

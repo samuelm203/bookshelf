@@ -4,7 +4,8 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Cover } from '@/components/Cover'
 import { NotesAndQuotes, NotesAndQuotesLoss } from '@/components/NotesAndQuotes'
 import { RemoveCoverButton } from '@/components/RemoveCoverButton'
-import { Notice, Page } from '@/components/Page'
+import { OwnerPage } from '@/components/OwnerPage'
+import { Notice } from '@/components/Page'
 import { Stars } from '@/components/Rating'
 import { Reads } from '@/components/Reads'
 import { StatusLabel } from '@/components/StatusLabel'
@@ -22,22 +23,22 @@ import { Button } from '@/components/ui/button'
 import { ApiError, removeBook, type Book } from '@/lib/api'
 import { formatYear } from '@/lib/format'
 import { languageName } from '@/lib/languages'
-import { bookQuery, isNotFound, shelfQuery, useIsOwner } from '@/lib/queries'
+import { bookQuery, isNotFound, isUnauthorized, shelfQuery, useIsOwner } from '@/lib/queries'
 
 export function BookPage() {
   const { id = '' } = useParams()
-  const book = useQuery(bookQuery(id))
-
   return (
-    <Page>
-      {/* A book removed elsewhere may still be cached. */}
-      {book.data && !isNotFound(book.error) ? (
-        <BookView key={book.data.id} book={book.data} />
-      ) : (
-        book.isError && <BookNotice error={book.error} retry={() => book.refetch()} />
-      )}
-    </Page>
+    <OwnerPage>
+      <LoadedBook id={id} />
+    </OwnerPage>
   )
+}
+
+function LoadedBook({ id }: { id: string }) {
+  const book = useQuery(bookQuery(id))
+  // A book removed elsewhere may still be cached.
+  if (book.data && !isNotFound(book.error)) return <BookView key={book.data.id} book={book.data} />
+  return book.isError && <BookNotice error={book.error} retry={() => book.refetch()} />
 }
 
 export function BookNotice({ error, retry }: { error: Error; retry: () => void }) {
@@ -46,6 +47,15 @@ export function BookNotice({ error, retry }: { error: Error; retry: () => void }
       <Notice title="This book is not on the shelf">
         <Button variant="outline" asChild>
           <Link to="/">Back to the shelf</Link>
+        </Button>
+      </Notice>
+    )
+  }
+  if (isUnauthorized(error)) {
+    return (
+      <Notice title="Your session has ended">
+        <Button variant="outline" asChild>
+          <Link to="/login">Log in</Link>
         </Button>
       </Notice>
     )

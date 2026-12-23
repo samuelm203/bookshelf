@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { CatalogueSearch } from '@/components/CatalogueSearch'
-import { Notice, Page } from '@/components/Page'
+import { OwnerPage } from '@/components/OwnerPage'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
 import { ApiError, catalogueCoverUrl, saveBook, type Book, type BookDetails, type CatalogueBook, type Duplicate } from '@/lib/api'
 import { commonLanguages, otherLanguages } from '@/lib/languages'
-import { bookQuery, editedBookQuery, sessionQuery, shelfQuery } from '@/lib/queries'
+import { bookQuery, editedBookQuery, shelfQuery } from '@/lib/queries'
 import { BookNotice } from '@/pages/BookPage'
 
 /** Announced books may appear next year. */
@@ -60,30 +60,6 @@ export function EditBookPage() {
         book.isError && <BookNotice error={book.error} retry={() => book.refetch()} />
       )}
     </OwnerPage>
-  )
-}
-
-/** Sends Visitors to the shelf. The API would reject their changes anyway. */
-function OwnerPage({ children }: { children: ReactNode }) {
-  const session = useQuery(sessionQuery)
-  // Once open, the page stays when the session ends by itself, so nothing typed is lost. Logging out clears the data.
-  const [isOpen, setIsOpen] = useState(false)
-  if (session.data?.owner && !isOpen) setIsOpen(true)
-  if (!session.data && isOpen) setIsOpen(false)
-
-  if (session.data && !session.data.owner && !isOpen) return <Navigate to="/" replace />
-  return (
-    <Page>
-      {session.data
-        ? children
-        : session.isError && (
-            <Notice title="The page could not be loaded">
-              <Button variant="outline" onClick={() => session.refetch()}>
-                Try again
-              </Button>
-            </Notice>
-          )}
-    </Page>
   )
 }
 
