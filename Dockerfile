@@ -10,9 +10,13 @@ FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk AS backend
 WORKDIR /src
 COPY backend/gradlew backend/settings.gradle.kts backend/build.gradle.kts ./
 COPY backend/gradle ./gradle
-RUN ./gradlew --no-daemon dependencies > /dev/null
+# Building a stand-in downloads everything the real build needs, compiler included, into a layer that can be cached.
+# Maven Central refuses downloads now and then, so it is asked again before giving up.
+RUN mkdir -p src/main/kotlin && echo 'fun main() {}' > src/main/kotlin/Main.kt \
+    && for wait in 30 60 120 0; do ./gradlew --no-daemon installDist && break; sleep $wait; [ $wait != 0 ]; done \
+    && rm -r src build
 COPY backend/src ./src
-RUN ./gradlew --no-daemon installDist
+RUN ./gradlew --no-daemon --offline installDist
 
 FROM eclipse-temurin:21-jre
 # The database lives in /data; mount a volume there to keep it.
