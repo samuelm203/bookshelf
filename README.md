@@ -1,6 +1,6 @@
 # bookshelf
 
-A personal website for tracking the books you read. One Owner keeps the shelf, everyone else sees the covers, titles and authors on it.
+A personal website for tracking the books you read. One Owner keeps the shelf, everyone else sees the covers, titles and authors on it, what is being read right now, and the quotes the Owner has made public.
 
 Terms are defined in [`CONTEXT.md`](CONTEXT.md), decisions in [`docs/adr`](docs/adr).
 

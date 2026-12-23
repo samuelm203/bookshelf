@@ -57,7 +57,7 @@ jobs:
           hash=$(echo ci-password | docker run --rm -i bookshelf hash-password)
           docker run -d --name bookshelf -p 8080:8080 -e BOOKSHELF_PASSWORD_HASH="$hash" bookshelf
           curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors http://localhost:8080/health
-          curl --fail --silent --show-error http://localhost:8080/api/shelf | grep -F '{"books":[]}'
+          curl --fail --silent --show-error http://localhost:8080/api/shelf | grep -F '{"books":[],"reading":[]}'
           curl --fail --silent --show-error http://localhost:8080/ | grep -F '<title>bookshelf</title>'
       - if: failure()
         run: docker logs bookshelf

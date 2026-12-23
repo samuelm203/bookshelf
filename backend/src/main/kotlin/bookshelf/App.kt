@@ -37,7 +37,8 @@ fun Application.bookshelf(
         route("/api") {
             install(ownerWrites(sessions))
             login(config, sessions, LoginLimit(clock))
-            books(books, reads, covers, catalogues, sessions, clock)
+            val quotes = QuoteStore(database)
+            books(books, reads, covers, quotes, catalogues, sessions, clock)
             entries(books, reads, covers, catalogues, clock)
             reads(books, reads, sessions, clock)
             val readingSessions = ReadingSessionStore(database)
@@ -48,7 +49,7 @@ fun Application.bookshelf(
             covers(covers)
             catalogueSearch(catalogues, sessions, clock)
             notes(NoteStore(database), sessions, clock)
-            quotes(QuoteStore(database), sessions, clock)
+            quotes(quotes, sessions, clock)
             // Without this, the frontend below would answer unknown API paths.
             route("{...}") { handle { call.respond(HttpStatusCode.NotFound) } }
         }

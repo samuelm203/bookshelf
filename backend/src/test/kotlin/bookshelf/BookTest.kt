@@ -30,6 +30,7 @@ class Owner(private val client: HttpClient, private val session: String) {
     }
     suspend fun post(path: String, body: String): HttpResponse = client.post(path) { json(body) }
     suspend fun put(path: String, body: String): HttpResponse = client.put(path) { json(body) }
+    suspend fun delete(path: String): HttpResponse = client.delete(path) { json(null) }
     suspend fun removeCover(id: Long): HttpResponse = client.delete("/api/books/$id/cover") { json(null) }
     suspend fun add(book: String, query: String = ""): HttpResponse = client.post("/api/books$query") { json(book) }
     suspend fun edit(id: Long, book: String, query: String = ""): HttpResponse = client.put("/api/books/$id$query") { json(book) }
@@ -71,7 +72,7 @@ class BookTest {
         val id = client.owner().add("""{"title":"Dune","authors":["Frank Herbert"]}""").id()
 
         assertEquals(
-            """{"books":[{"id":$id,"title":"Dune","authors":["Frank Herbert"],"status":"want-to-read","hasCover":false}]}""",
+            """{"books":[{"id":$id,"title":"Dune","authors":["Frank Herbert"],"status":"want-to-read","hasCover":false}],"reading":[]}""",
             client.owner().get("/api/shelf").bodyAsText(),
         )
     }

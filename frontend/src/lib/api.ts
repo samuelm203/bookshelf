@@ -7,6 +7,12 @@ export type Status = 'want-to-read' | ReadStatus
 /** A Book as the shelf shows it. Only the Owner is told its status and rating. */
 export type ShelfBook = { id: number; title: string; authors: string[]; status?: Status; hasCover: boolean; rating?: number }
 
+/** What everyone sees. The ids of the Books being read are in the order of the shelf. */
+export type Shelf = { books: ShelfBook[]; reading: number[] }
+
+/** A public Quote as the shelf shows it. */
+export type ShelfQuote = { bookId: number; text: string }
+
 export type BookDetails = {
   title: string
   authors: string[]
@@ -47,8 +53,8 @@ export type Duplicate = { id: number; title: string; authors: string[] }
 /** What a Note and a Quote consist of. The date is an ISO local date. */
 export type BookTextDetails = { text: string; date: string; page: number | null }
 
-/** A Note or a Quote. */
-export type BookText = BookTextDetails & { id: number }
+/** A Note or a Quote. Only a Quote can be public. */
+export type BookText = BookTextDetails & { id: number; isPublic?: boolean }
 
 /** Which of the two a text is, as in the API's paths. */
 export type BookTextKind = 'notes' | 'quotes'
@@ -83,7 +89,13 @@ function withJson(method: string, body: unknown): RequestInit {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
 }
 
-export const getShelf = async (): Promise<{ books: ShelfBook[] }> => (await request('/shelf')).json()
+export const getShelf = async (): Promise<Shelf> => (await request('/shelf')).json()
+
+/** A few public Quotes, others each time. */
+export async function getShelfQuotes(): Promise<ShelfQuote[]> {
+  const body: { quotes: ShelfQuote[] } = await (await request('/shelf/quotes')).json()
+  return body.quotes
+}
 
 export const getSession = async (): Promise<{ owner: boolean }> => (await request('/session')).json()
 
@@ -237,6 +249,11 @@ export async function getBookTexts(kind: BookTextKind, bookId: number): Promise<
 export async function saveBookText(kind: BookTextKind, bookId: number, id: number | null, details: BookTextDetails): Promise<void> {
   const path = `/books/${bookId}/${kind}`
   await (id === null ? request(path, withJson('POST', details)) : request(`${path}/${id}`, withJson('PUT', details)))
+}
+
+/** Lets everyone see a Quote, or only the Owner. */
+export async function setQuotePublic(bookId: number, id: number, isPublic: boolean): Promise<void> {
+  await request(`/books/${bookId}/quotes/${id}/public`, { method: isPublic ? 'PUT' : 'DELETE' })
 }
 
 export async function removeBookText(kind: BookTextKind, bookId: number, id: number): Promise<void> {

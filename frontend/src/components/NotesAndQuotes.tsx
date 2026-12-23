@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -14,9 +14,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { ApiError, removeBookText, saveBookText, type BookText, type BookTextDetails, type BookTextKind } from '@/lib/api'
+import { ApiError, removeBookText, saveBookText, setQuotePublic, type BookText, type BookTextDetails, type BookTextKind } from '@/lib/api'
 import { formatDate, today } from '@/lib/format'
-import { bookTextsQuery, sessionQuery, useBookTexts } from '@/lib/queries'
+import { bookTextsQuery, sessionQuery, shelfQuotesQuery, useBookTexts } from '@/lib/queries'
 
 const wording = {
   notes: { title: 'Notes', one: 'note', empty: 'No notes on this book yet.' },
@@ -125,6 +125,7 @@ function Item({ kind, bookId, text, isOwner, setOpenForms, onRemoved }: ItemProp
     <>
       {text.page !== null && `Page ${text.page} · `}
       <time dateTime={text.date}>{date}</time>
+      {text.isPublic !== undefined && (text.isPublic ? ' · Public' : ' · Private')}
     </>
   )
   return (
@@ -142,7 +143,7 @@ function Item({ kind, bookId, text, isOwner, setOpenForms, onRemoved }: ItemProp
           <p className="mt-2 text-sm">{origin}</p>
         </>
       )}
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         <Button
           variant="outline"
           size="sm"
@@ -153,6 +154,7 @@ function Item({ kind, bookId, text, isOwner, setOpenForms, onRemoved }: ItemProp
           Edit
         </Button>
         <DeleteButton kind={kind} bookId={bookId} text={text} onRemoved={onRemoved} />
+        {text.isPublic !== undefined && <PublicButton bookId={bookId} quote={text} />}
       </div>
     </li>
   )
@@ -176,7 +178,7 @@ function TextForm({ kind, bookId, text, setOpenForms, close }: TextFormProps) {
   const mutation = useMutation({
     mutationFn: (details: BookTextDetails) => saveBookText(kind, bookId, text?.id ?? null, details),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: bookTextsQuery(kind, bookId).queryKey })
+      await refreshTexts(queryClient, kind, bookId)
       close()
     },
   })
@@ -260,6 +262,37 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
   )
 }
 
+/** Shows a Quote to everyone on the shelf, or takes it back. */
+function PublicButton({ bookId, quote }: { bookId: number; quote: BookText }) {
+  const queryClient = useQueryClient()
+  const mutation = useMutation({
+    mutationFn: () => setQuotePublic(bookId, quote.id, !quote.isPublic),
+    onSuccess: () => refreshTexts(queryClient, 'quotes', bookId),
+  })
+  const action = quote.isPublic ? 'Make private' : 'Make public'
+  return (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        aria-label={`${action}: quote from ${formatDate(quote.date)}`}
+        // Disabling it would take the focus away.
+        aria-disabled={mutation.isPending}
+        onClick={() => mutation.isPending || mutation.mutate()}
+      >
+        {action}
+      </Button>
+      {mutation.isError && (
+        <p role="alert" className="problem basis-full">
+          {isUnauthorized(mutation.error)
+            ? 'Your session has ended. Log in again to change who sees the quote.'
+            : `The quote is still ${quote.isPublic ? 'public' : 'private'}. Try again.`}
+        </p>
+      )}
+    </>
+  )
+}
+
 function DeleteButton({ kind, bookId, text, onRemoved }: Omit<ItemProps, 'isOwner' | 'setOpenForms'>) {
   const { one } = wording[kind]
   const [open, setOpen] = useState(false)
@@ -269,7 +302,7 @@ function DeleteButton({ kind, bookId, text, onRemoved }: Omit<ItemProps, 'isOwne
     mutationFn: () => removeBookText(kind, bookId, text.id),
     onSuccess: async () => {
       removed.current = true
-      await queryClient.invalidateQueries({ queryKey: bookTextsQuery(kind, bookId).queryKey })
+      await refreshTexts(queryClient, kind, bookId)
       setOpen(false)
     },
   })
@@ -315,6 +348,12 @@ function DeleteButton({ kind, bookId, text, onRemoved }: Omit<ItemProps, 'isOwne
       </AlertDialogContent>
     </AlertDialog>
   )
+}
+
+async function refreshTexts(queryClient: QueryClient, kind: BookTextKind, bookId: number) {
+  // The shelf chooses anew, as it may show a Quote that has changed.
+  if (kind === 'quotes') queryClient.removeQueries({ queryKey: shelfQuotesQuery.queryKey })
+  await queryClient.invalidateQueries({ queryKey: bookTextsQuery(kind, bookId).queryKey })
 }
 
 const isUnauthorized = (error: Error) => error instanceof ApiError && error.status === 401

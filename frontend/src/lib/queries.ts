@@ -8,6 +8,7 @@ import {
   getReads,
   getSession,
   getShelf,
+  getShelfQuotes,
   getStatistics,
   getTimer,
   searchCatalogues,
@@ -18,6 +19,16 @@ import {
 const retry = (failures: number, error: Error) => failures < 1 && !(error instanceof ApiError && error.status < 500)
 
 export const shelfQuery = queryOptions({ queryKey: ['shelf'], queryFn: getShelf })
+
+/** The Quotes on the shelf, each with its place as a share of the stretch of Books it falls into. */
+export const shelfQuotesQuery = queryOptions({
+  // Not below the shelf's key: refreshing the shelf must not swap the Quotes someone is reading.
+  queryKey: ['shelf-quotes'],
+  queryFn: async () => (await getShelfQuotes()).map((quote) => ({ ...quote, place: Math.random() })),
+  staleTime: Infinity,
+  // The shelf waits for them, and does without if they fail.
+  retry: false,
+})
 
 export const sessionQuery = queryOptions({ queryKey: ['session'], queryFn: getSession })
 

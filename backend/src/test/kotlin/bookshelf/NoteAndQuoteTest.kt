@@ -72,7 +72,7 @@ class NoteAndQuoteTest {
         assertEquals(HttpStatusCode.Created, note.status)
         assertEquals(HttpStatusCode.Created, quote.status)
         val noteJson = """{"id":${note.id()},"text":"Slow start","date":"2025-12-30","page":900}"""
-        val quoteJson = """{"id":${quote.id()},"text":"Fear is the mind-killer","date":"2025-12-31","page":null}"""
+        val quoteJson = """{"id":${quote.id()},"text":"Fear is the mind-killer","date":"2025-12-31","page":null,"isPublic":false}"""
         assertEquals(Json.parseToJsonElement(noteJson), note.json())
         assertEquals(Json.parseToJsonElement("""{"notes":[$noteJson]}"""), owner.list(book, NOTES).json())
         assertEquals(Json.parseToJsonElement("""{"quotes":[$quoteJson]}"""), owner.list(book, QUOTES).json())
@@ -108,7 +108,8 @@ class NoteAndQuoteTest {
 
             val response = owner.edit(book, kind, edited, """{"text":"fixed","date":"2025-06-04"}""")
             assertEquals(HttpStatusCode.OK, response.status)
-            val expected = Json.parseToJsonElement("""{"id":$edited,"text":"fixed","date":"2025-06-04","page":null}""")
+            val privacy = if (kind == QUOTES) ""","isPublic":false""" else ""
+            val expected = Json.parseToJsonElement("""{"id":$edited,"text":"fixed","date":"2025-06-04","page":null$privacy}""")
             assertEquals(expected, response.json())
             assertEquals(HttpStatusCode.NoContent, owner.remove(book, kind, deleted).status)
 
@@ -142,7 +143,7 @@ class NoteAndQuoteTest {
     }
 
     @Test
-    fun `a Visitor never receives a Note or Quote`() = bookshelfTest {
+    fun `a Visitor never receives a Note or a private Quote`() = bookshelfTest {
         val book = client.owner().add("""{"title":"Dune"}""").id()
         val owner = client.ownerTexts()
         for (kind in kinds) owner.add(book, kind, entry("private thought"))
@@ -151,6 +152,7 @@ class NoteAndQuoteTest {
             val shelf = visitor.get("/shelf")
             assertEquals(HttpStatusCode.OK, shelf.status)
             assertFalse("private thought" in shelf.bodyAsText())
+            assertEquals("""{"quotes":[]}""", visitor.get("/shelf/quotes").bodyAsText())
             for (path in kinds.flatMap { listOf("/books/$book/$it", "/books/99/$it") } + "/books/$book") {
                 val response = visitor.get(path)
                 assertEquals(HttpStatusCode.Unauthorized, response.status, path)

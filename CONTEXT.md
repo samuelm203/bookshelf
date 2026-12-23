@@ -41,7 +41,7 @@ The Owner's own thought about a Book, belonging to the Book rather than to one R
 _Avoid_: Comment, annotation, review
 
 **Quote**:
-A passage copied word for word from a Book, belonging to the Book rather than to one Read.
+A passage copied word for word from a Book, belonging to the Book rather than to one Read. It is private until the Owner makes it public.
 _Avoid_: Highlight, excerpt
 
 **Owner**:
@@ -49,5 +49,5 @@ The one person whose shelf this is and who alone can change it.
 _Avoid_: User, admin
 
 **Visitor**:
-Anyone looking at the shelf who is not the Owner. Visitors see the cover, title and authors of every Book and nothing else, so a Book looks the same to them whether it is read or a Want to Read.
+Anyone looking at the shelf who is not the Owner. Visitors see the cover, title and authors of every Book, which Books are being read right now, and a few of the public Quotes. Nothing else tells them whether a Book is finished, paused or a Want to Read.
 _Avoid_: Guest, reader

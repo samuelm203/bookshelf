@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { NavLink } from 'react-router'
+import { Fragment, type ReactNode } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, NavLink } from 'react-router'
 import { Pond } from '@/components/Pond'
 import { SchemePicker } from '@/components/SchemePicker'
 import { ApiError, logout } from '@/lib/api'
-import { useIsOwner } from '@/lib/queries'
+import { shelfQuery, useIsOwner } from '@/lib/queries'
 
 /** Frame around every page: a pond with the content on it, and the footer. */
 export function Page({ isHome = false, children }: { isHome?: boolean; children: ReactNode }) {
@@ -21,7 +21,10 @@ export function Page({ isHome = false, children }: { isHome?: boolean; children:
               bookshelf
             </h1>
             <div data-pond="calm" className="on-water mt-6 flex flex-wrap items-center justify-between gap-x-10 gap-y-2">
-              <p>The books on my shelf, in alphabetical order.</p>
+              <div className="grid gap-1">
+                <p>The books on my shelf, in alphabetical order.</p>
+                <ReadingNow />
+              </div>
               {isOwner && <Navigation />}
             </div>
           </>
@@ -37,6 +40,31 @@ export function Page({ isHome = false, children }: { isHome?: boolean; children:
         {isOwner && <LogoutButton />}
       </footer>
     </div>
+  )
+}
+
+/** Names the Books being read, if there are any. */
+function ReadingNow() {
+  const shelf = useQuery(shelfQuery).data
+  const books = shelf?.books.filter(({ id }) => shelf.reading.includes(id)) ?? []
+  if (books.length === 0) return null
+  return (
+    <p className="wrap-anywhere">
+      Reading now:{' '}
+      {books.map((book, index) => (
+        <Fragment key={book.id}>
+          {index > 0 && ', '}
+          {/* Only the Owner is told the status, and only the Owner can open a Book. */}
+          {book.status ? (
+            <Link to={`/books/${book.id}`} className="underline decoration-2 underline-offset-4 hover:decoration-4">
+              {book.title}
+            </Link>
+          ) : (
+            book.title
+          )}
+        </Fragment>
+      ))}
+    </p>
   )
 }
 
