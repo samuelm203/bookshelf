@@ -6,14 +6,16 @@ import { SchemePicker } from '@/components/SchemePicker'
 import { Collage } from './Collage'
 import { Dive } from './Dive'
 import { Float } from './Float'
+import { Scattered } from './Scattered'
 import { Spines } from './Spines'
 import { pickQuotes, shelfOf, type Draft } from './data'
 import { BigCover, Spread } from './pages'
 
 const shelves = [
+  { key: 'collage', name: 'Collage', Shelf: Collage },
+  { key: 'scattered', name: 'Verteilt', Shelf: Scattered },
   { key: 'float', name: 'Schwimmende Bücher', Shelf: Float },
   { key: 'spines', name: 'Buchrücken', Shelf: Spines },
-  { key: 'collage', name: 'Collage', Shelf: Collage },
   { key: 'dive', name: 'Tauchgang', Shelf: Dive },
 ]
 const pages = [
