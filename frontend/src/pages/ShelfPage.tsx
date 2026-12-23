@@ -1,4 +1,6 @@
+import { useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { cn } from 'cn'
 import { Link } from 'react-router'
 import { Cover } from '@/components/Cover'
 import { ShelfGoal } from '@/components/Goal'
@@ -7,7 +9,9 @@ import { Stars } from '@/components/Rating'
 import { StatusLabel } from '@/components/StatusLabel'
 import { Button } from '@/components/ui/button'
 import type { ShelfBook } from '@/lib/api'
+import { useCoverArrival, useOpenBook } from '@/lib/cover-transition'
 import { shelfQuery } from '@/lib/queries'
+import { spreadOut } from '@/lib/shelf-layout'
 
 export function ShelfPage() {
   const shelf = useQuery(shelfQuery)
@@ -27,19 +31,39 @@ export function ShelfPage() {
   )
 }
 
+const narrow = matchMedia('(max-width: 759px)')
+
+function watchWidth(callback: () => void) {
+  narrow.addEventListener('change', callback)
+  return () => narrow.removeEventListener('change', callback)
+}
+
 function Books({ books }: { books: ShelfBook[] }) {
+  const openBook = useOpenBook()
+  useCoverArrival()
+  const isNarrow = useSyncExternalStore(watchWidth, () => narrow.matches)
   if (books.length === 0) return <EmptyShelf />
   return (
-    <ul className="mt-[clamp(3rem,6vw,5.5rem)] grid grid-cols-2 gap-x-[clamp(1.75rem,6.5vw,7rem)] gap-y-[clamp(3rem,6vw,6rem)] min-[560px]:grid-cols-3 min-[1000px]:grid-cols-4 min-[1600px]:grid-cols-5 min-[2100px]:grid-cols-6">
-      {books.map((book) => (
-        <li key={book.id} data-pond="name" className="min-w-0 even:translate-y-[clamp(1.25rem,3vw,2.75rem)]">
+    <ul
+      className={cn(
+        'mt-[clamp(3.5rem,7vw,7rem)] grid items-start gap-x-[clamp(0.75rem,2vw,2.5rem)] gap-y-[clamp(3.5rem,7vw,8rem)]',
+        isNarrow ? 'grid-cols-6' : 'grid-cols-12',
+      )}
+    >
+      {spreadOut(books, isNarrow).map(({ book, row, from, span, down }) => (
+        <li
+          key={book.id}
+          data-pond="name"
+          className="min-w-0"
+          style={{ gridRow: row, gridColumn: `${from} / span ${span}`, marginTop: `${down}vw` }}
+        >
           {/* Only the Owner is told the status, and only the Owner can open a Book. */}
           {book.status ? (
-            <Link to={`/books/${book.id}`} className="group block outline-offset-8">
-              <Tile book={book} />
+            <Link to={`/books/${book.id}`} onClick={(event) => openBook(event, book.id)} className="group block outline-offset-8">
+              <Tile book={book} isLarge={span > 2} />
             </Link>
           ) : (
-            <Tile book={book} />
+            <Tile book={book} isLarge={span > 2} />
           )}
         </li>
       ))}
@@ -47,13 +71,19 @@ function Books({ books }: { books: ShelfBook[] }) {
   )
 }
 
-function Tile({ book }: { book: ShelfBook }) {
+function Tile({ book, isLarge }: { book: ShelfBook; isLarge: boolean }) {
   return (
     <>
       <Cover {...book} className="transition-transform duration-300 group-hover:-translate-y-1.5 motion-reduce:transition-none" />
       {/* Koi swim below this as well, so it covers the water. */}
       <div className="surface-deep mt-5 -ml-2 grid w-fit max-w-[calc(100%+0.5rem)] gap-1.5 px-2 py-1.5">
-        <h2 className="line-clamp-3 text-[clamp(1.75rem,2.4vw,2.4rem)] leading-[0.95] wrap-anywhere group-hover:underline">
+        <h2
+          className={cn(
+            'line-clamp-4 wrap-anywhere group-hover:underline',
+            isLarge ? 'text-[clamp(1.7rem,2.6vw,2.8rem)]' : 'text-[clamp(1.35rem,1.9vw,2rem)]',
+            'leading-[0.95]',
+          )}
+        >
           {book.title}
         </h2>
         {book.authors.length > 0 && <p className="line-clamp-2 text-sm wrap-anywhere">{book.authors.join(', ')}</p>}

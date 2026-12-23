@@ -130,6 +130,48 @@
   image-rendering: pixelated;
 }
 
+/* The cover of a Book moves between the shelf and its page, see lib/cover-transition.ts. */
+::view-transition-group(cover) {
+  animation-duration: 520ms;
+  animation-timing-function: cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+::view-transition-old(cover),
+::view-transition-new(cover) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 380ms;
+}
+.ring-on-water {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* A page of a Book that was just turned to. */
+.turned-page {
+  transform-origin: left;
+  animation: turn-page 420ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+@keyframes turn-page {
+  from {
+    opacity: 0.2;
+    transform: perspective(1800px) rotateY(-75deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turned-page {
+    animation: none;
+  }
+}
+
 @layer base {
   * {
     border-color: currentColor;
