@@ -37,7 +37,7 @@ private data class ReadingSessionResponse(
 
 /** What the Owner enters. The numbers are read as decimals, so that a fraction can be named as a problem. */
 @Serializable
-private data class ReadingSessionDetails(
+data class ReadingSessionDetails(
     val date: String? = null,
     val page: Double? = null,
     val percentage: Double? = null,
@@ -107,7 +107,7 @@ private suspend fun ApplicationCall.receiveDetails(clock: Clock): ReadingSession
     return null
 }
 
-private suspend fun ApplicationCall.respondTo(change: SessionChange, success: HttpStatusCode = HttpStatusCode.OK) = when (change) {
+suspend fun ApplicationCall.respondTo(change: SessionChange, success: HttpStatusCode = HttpStatusCode.OK) = when (change) {
     is SessionChange.Done -> respond(success, change.session.toResponse())
     is SessionChange.Invalid -> respond(HttpStatusCode.BadRequest, ProblemsResponse(change.problems))
     SessionChange.NotFound -> respond(HttpStatusCode.NotFound)

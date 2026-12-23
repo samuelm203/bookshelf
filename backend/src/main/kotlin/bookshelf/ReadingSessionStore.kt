@@ -80,8 +80,7 @@ class ReadingSessionStore(private val database: Database) {
 
     suspend fun add(readId: Long, date: LocalDate, end: Position, minutes: Int?): SessionChange = database.query {
         val read = readWithId(readId) ?: return@query SessionChange.NotFound
-        if (!read.isOpen) return@query SessionChange.Conflict
-        save(read, date, end) { ReadingSessionRows.insert { it.set(readId, date, end, minutes) }[ReadingSessionRows.id] }
+        addSession(read, date, end, minutes)
     }
 
     suspend fun correct(readId: Long, id: Long, date: LocalDate, end: Position, minutes: Int?): SessionChange = database.query {
@@ -99,20 +98,30 @@ class ReadingSessionStore(private val database: Database) {
         ReadingSessionRows.deleteWhere { isSession(readId, id) } > 0
     }
 
-    /** Checks the entries against the Read and its Book, within the transaction that then writes them. */
-    private fun save(read: Read, date: LocalDate, end: Position, write: () -> Long): SessionChange {
-        val pageCount = pageCountOf(read.bookId)
-        val problems = buildMap {
-            if (read.startedOn != null && date < read.startedOn) put("date", "This is before the read was started.")
-            if (read.finishedOn?.day != null && date > read.finishedOn.day) put("date", "This is after the read was finished.")
-            if (pageCount != null && end.page != null && end.page > pageCount) put("page", "This book has $pageCount pages.")
-        }
-        if (problems.isNotEmpty()) return SessionChange.Invalid(problems)
-        val id = write()
-        return SessionChange.Done(recordedSessions(read.id, pageCount).first { it.session.id == id })
-    }
-
     private fun isSession(readId: Long, id: Long) = (ReadingSessionRows.id eq id) and (ReadingSessionRows.readId eq readId)
+}
+
+/** Adds a session to a Read that is not finished. For use inside another store's transaction. */
+fun addSession(read: Read, date: LocalDate, end: Position, minutes: Int?): SessionChange {
+    if (!read.isOpen) return SessionChange.Conflict
+    return save(read, date, end) { ReadingSessionRows.insert { it.set(read.id, date, end, minutes) }[ReadingSessionRows.id] }
+}
+
+/** How far a Read has got; null without sessions. For use inside another store's transaction. */
+fun positionOf(readId: Long): Position? =
+    recordedSessions(readId, readWithId(readId)?.let { pageCountOf(it.bookId) }).firstOrNull()?.position
+
+/** Checks the entries against the Read and its Book, within the transaction that then writes them. */
+private fun save(read: Read, date: LocalDate, end: Position, write: () -> Long): SessionChange {
+    val pageCount = pageCountOf(read.bookId)
+    val problems = buildMap {
+        if (read.startedOn != null && date < read.startedOn) put("date", "This is before the read was started.")
+        if (read.finishedOn?.day != null && date > read.finishedOn.day) put("date", "This is after the read was finished.")
+        if (pageCount != null && end.page != null && end.page > pageCount) put("page", "This book has $pageCount pages.")
+    }
+    if (problems.isNotEmpty()) return SessionChange.Invalid(problems)
+    val id = write()
+    return SessionChange.Done(recordedSessions(read.id, pageCount).first { it.session.id == id })
 }
 
 /** The date of the first session of a Read. For checks inside another store's transaction. */

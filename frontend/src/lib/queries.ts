@@ -8,6 +8,7 @@ import {
   getSession,
   getShelf,
   getStatistics,
+  getTimer,
   searchCatalogues,
   type BookTextKind,
 } from '@/lib/api'
@@ -78,6 +79,25 @@ export const readingSessionsQuery = (bookId: number, readId: number) =>
     gcTime: 0,
     retry,
   })
+
+export const timerQuery = queryOptions({
+  queryKey: ['timer'],
+  queryFn: getTimer,
+  // It may be started or stopped on another device.
+  refetchInterval: 60_000,
+  retry,
+})
+
+/** The running Timer, for use in what only the Owner sees. */
+export function useTimer() {
+  const queryClient = useQueryClient()
+  const isOwner = useIsOwner()
+  return useQuery({
+    ...timerQuery,
+    // As above, logging out must not ask for it again.
+    enabled: () => isOwner && (queryClient.getQueryData(sessionQuery.queryKey)?.owner ?? false),
+  })
+}
 
 export const statisticsQuery = queryOptions({
   queryKey: ['statistics'],

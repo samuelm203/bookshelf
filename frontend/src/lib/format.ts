@@ -26,3 +26,11 @@ export function formatRoughly(minutes: number): string {
   const hours = Math.round(minutes / 30) / 2
   return `${hours} h`
 }
+
+/** Writes out a running time, such as 5:09 or 1:05:09. */
+export function formatClock(seconds: number): string {
+  const twoDigits = (value: number) => String(value).padStart(2, '0')
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor(seconds / 60) % 60
+  return `${hours ? `${hours}:${twoDigits(minutes)}` : minutes}:${twoDigits(seconds % 60)}`
+}

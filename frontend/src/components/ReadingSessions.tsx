@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Field, MinutesField, ReachedField, type Unit } from '@/components/SessionFields'
 import { ProgressBar } from '@/components/ProgressBar'
 import {
   AlertDialog,
@@ -13,8 +14,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import {
   ApiError,
   removeReadingSession,
@@ -204,8 +203,6 @@ function useSessionMutation<T>(bookId: number, save: (input: T) => Promise<void>
   })
 }
 
-type Unit = 'page' | 'percentage'
-
 type SessionFormProps = { bookId: number; read: Read; session: ReadingSession | null; unit: Unit; close: () => void }
 
 function SessionForm({ bookId, read, session, unit, close }: SessionFormProps) {
@@ -274,47 +271,14 @@ function SessionForm({ bookId, read, session, unit, close }: SessionFormProps) {
           {...described('date', errors.date)}
         />
       </Field>
-      <div className="grid grid-cols-[1fr_auto] items-start gap-4">
-        <Field id={`${id}-reached`} label={entries.unit === 'page' ? 'Page reached' : 'Percent reached'} error={reachedError}>
-          <Input
-            type="number"
-            inputMode="numeric"
-            required
-            min={0}
-            step={1}
-            value={entries.reached}
-            readOnly={mutation.isPending}
-            onChange={(event) => change({ reached: event.target.value })}
-            {...described('reached', reachedError)}
-          />
-        </Field>
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-unit`}>Counted in</Label>
-          <NativeSelect
-            id={`${id}-unit`}
-            value={entries.unit}
-            disabled={mutation.isPending}
-            // A number means something else in the other unit.
-            onChange={(event) => change({ unit: event.target.value as Unit, reached: '' })}
-          >
-            <NativeSelectOption value="page">Pages</NativeSelectOption>
-            <NativeSelectOption value="percentage">Percent</NativeSelectOption>
-          </NativeSelect>
-        </div>
-      </div>
-      <Field id={`${id}-minutes`} label="Minutes read (optional)" error={errors.minutes}>
-        <Input
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={1440}
-          step={1}
-          value={entries.minutes}
-          readOnly={mutation.isPending}
-          onChange={(event) => change({ minutes: event.target.value })}
-          {...described('minutes', errors.minutes)}
-        />
-      </Field>
+      <ReachedField id={id} value={entries} error={reachedError} disabled={mutation.isPending} onChange={change} />
+      <MinutesField
+        id={id}
+        value={entries.minutes}
+        error={errors.minutes}
+        disabled={mutation.isPending}
+        onChange={(minutes) => change({ minutes })}
+      />
       {mutation.isError && (
         <p role="alert" className="problem">
           {saveError(mutation.error)}
@@ -339,20 +303,6 @@ function saveError(error: Error): string {
   if (status === 404) return 'This is no longer on the shelf.'
   if (status === 409) return 'This read is finished, so no session can be added to it.'
   return 'Saving failed. Check your connection and try again.'
-}
-
-function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: ReactNode }) {
-  return (
-    <div className="grid min-w-0 gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-      {error && (
-        <p id={`${id}-error`} className="problem">
-          {error}
-        </p>
-      )}
-    </div>
-  )
 }
 
 type DeleteProps = { bookId: number; readId: number; session: ReadingSession; onRemoved: () => void }

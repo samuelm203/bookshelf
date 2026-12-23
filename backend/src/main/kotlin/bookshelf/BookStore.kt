@@ -77,8 +77,14 @@ class BookStore(private val database: Database) {
         }
     }
 
-    /** Returns whether there was such a Book. */
-    suspend fun remove(id: Long): Boolean = database.query { BookRows.deleteWhere { BookRows.id eq id } > 0 }
+    /** Removes a Book, but with a running Timer only if that may be lost. */
+    suspend fun remove(id: Long, discardTimer: Boolean): Removal = database.query {
+        when {
+            !discardTimer && runningTimer()?.let { readWithId(it.readId) }?.bookId == id -> Removal.TIMER_RUNS
+            BookRows.deleteWhere { BookRows.id eq id } > 0 -> Removal.DONE
+            else -> Removal.NOT_FOUND
+        }
+    }
 
     /** Books on the shelf that are probably the same as [details], apart from the Book [except]. */
     suspend fun duplicatesOf(details: BookDetails, except: Long? = null): List<Book> =

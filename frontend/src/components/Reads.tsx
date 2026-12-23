@@ -32,7 +32,8 @@ import {
 } from '@/lib/api'
 import { toFinishedOn } from '@/lib/finished-on'
 import { formatDate, today } from '@/lib/format'
-import { bookQuery, readsQuery, shelfQuery, useIsOwner } from '@/lib/queries'
+import { bookQuery, readsQuery, shelfQuery, timerQuery, useIsOwner, useTimer } from '@/lib/queries'
+import { useStartTimer, useStopTimer } from '@/lib/timer'
 
 /** What the Owner is asked about in the dialog. */
 type Task = DatesTask | { kind: 'delete'; read: Read }
@@ -42,7 +43,7 @@ type DatesTask = { kind: 'start' } | { kind: 'record' } | { kind: 'finish' | 'co
 type Dialog = { request: number; task: Task; open: boolean }
 
 /** All Reads of a Book, which the Owner can also change here. */
-export function Reads({ bookId }: { bookId: number }) {
+export function Reads({ bookId, title }: { bookId: number; title: string }) {
   const isOwner = useIsOwner()
   const reads = useQuery(readsQuery(String(bookId)))
   const [dialog, setDialog] = useState<Dialog | null>(null)
@@ -93,11 +94,14 @@ export function Reads({ bookId }: { bookId: number }) {
         </h2>
         {isOwner && (
           <div className="flex flex-wrap gap-2">
+            <TimerButton bookId={bookId} title={title} />
             <Button variant="outline" onClick={() => ask({ kind: 'record' })}>
               Add past read
             </Button>
             {list.every((read) => read.status === 'finished') && (
-              <Button onClick={() => ask({ kind: 'start' })}>{list.length > 0 ? 'Read again' : 'Start reading'}</Button>
+              <Button variant="outline" onClick={() => ask({ kind: 'start' })}>
+                {list.length > 0 ? 'Read again' : 'Start reading'}
+              </Button>
             )}
           </div>
         )}
@@ -152,6 +156,32 @@ export function Reads({ bookId }: { bookId: number }) {
   )
 }
 
+/** Starts a Timer for the Book, after stopping one that runs for another Book. */
+function TimerButton({ bookId, title }: { bookId: number; title: string }) {
+  const { data: timer } = useTimer()
+  const stopTimer = useStopTimer()
+  const start = useStartTimer(bookId)
+  // Whether one runs is not known yet.
+  if (timer === undefined) return null
+  if (timer?.bookId === bookId) return <Button onClick={() => stopTimer({})}>Stop timer</Button>
+
+  const begin = () => start.mutate()
+  return (
+    <>
+      {start.isError && <ErrorMessage error={start.error} className="w-full" />}
+      <Button
+        onClick={() => {
+          if (start.isPending) return
+          if (timer) stopTimer({ next: title, onSaved: begin, onDiscarded: begin })
+          else begin()
+        }}
+      >
+        Start timer
+      </Button>
+    </>
+  )
+}
+
 function Dates({ read: { startedOn, finishedOn } }: { read: Read }) {
   return (
     <p className="flex flex-wrap gap-x-6">
@@ -202,6 +232,8 @@ type ControlsProps = {
 
 function Controls({ bookId, read, canReopen, ask, askForDates }: ControlsProps) {
   const paused = read.status === 'paused'
+  const hasTimer = useTimer().data?.readId === read.id
+  const stopTimer = useStopTimer()
   const toggle = useReadMutation(bookId, () => (paused ? resumeRead(read.id) : pauseRead(read.id)))
   const reopening = useReadMutation(bookId, () => reopenRead(read.id))
   const editing = useMutation({ mutationFn: () => askForDates(read.id) })
@@ -211,11 +243,25 @@ function Controls({ bookId, read, canReopen, ask, askForDates }: ControlsProps) 
       <div className="mt-3 flex flex-wrap gap-2">
         {read.status !== 'finished' && (
           <>
-            <Button size="sm" onClick={() => ask({ kind: 'finish', read })}>
+            <Button
+              size="sm"
+              onClick={() =>
+                hasTimer
+                  ? stopTimer({ outcome: 'finish', onDiscarded: () => ask({ kind: 'finish', read }) })
+                  : ask({ kind: 'finish', read })
+              }
+            >
               Finish
             </Button>
             {/* Not disabled while saving, because that would take the keyboard focus away. */}
-            <Button size="sm" variant="outline" onClick={() => !toggle.isPending && toggle.mutate()}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                if (hasTimer && !paused) stopTimer({ outcome: 'pause', onDiscarded: () => toggle.mutate() })
+                else if (!toggle.isPending) toggle.mutate()
+              }}
+            >
               {paused ? 'Resume' : 'Pause'}
             </Button>
           </>
@@ -365,7 +411,8 @@ function DateField({ id, label, value, error, optional, onChange }: DateFieldPro
 }
 
 function DeleteRead({ bookId, read, close }: { bookId: number; read: Read; close: () => void }) {
-  const mutation = useReadMutation(bookId, () => deleteRead(read.id), close)
+  const hasTimer = useTimer().data?.readId === read.id
+  const mutation = useReadMutation(bookId, () => deleteRead(read.id, hasTimer), close)
 
   return (
     <>
@@ -374,6 +421,7 @@ function DeleteRead({ bookId, read, close }: { bookId: number; read: Read; close
         <AlertDialogDescription>
           {read.startedOn ? `The read you started on ${formatDate(read.startedOn)}` : 'This read'} is deleted for good, along with
           its reading sessions. The book stays on the shelf.
+          {hasTimer && ' Its timer is running, and that time is lost as well.'}
         </AlertDialogDescription>
         {mutation.isError && <ErrorMessage error={mutation.error} />}
       </AlertDialogHeader>
@@ -394,6 +442,7 @@ function useReadMutation<T = void>(bookId: number, save: (input: T) => Promise<v
     Promise.all([
       queryClient.invalidateQueries({ queryKey: bookQuery(String(bookId)).queryKey }),
       queryClient.invalidateQueries({ queryKey: shelfQuery.queryKey }),
+      queryClient.invalidateQueries({ queryKey: timerQuery.queryKey }),
     ])
   return useMutation({
     mutationFn: save,

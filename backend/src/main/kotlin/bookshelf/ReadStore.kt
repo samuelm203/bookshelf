@@ -39,6 +39,9 @@ sealed interface ReadChange {
     data class Invalid(val problems: Map<String, String>) : ReadChange
 }
 
+/** What came of removing something that a running Timer may depend on. */
+enum class Removal { DONE, NOT_FOUND, TIMER_RUNS }
+
 private object ReadRows : Table("book_read") {
     val id = long("id").autoIncrement()
     val bookId = long("book_id")
@@ -90,15 +93,16 @@ class ReadStore(private val database: Database) {
         true
     }
 
+    /** A Read cannot be paused while its Timer runs. */
     suspend fun setPaused(id: Long, paused: Boolean): ReadChange =
-        change(id) { if (it.isOpen) ReadChange.Done(it.copy(paused = paused)) else ReadChange.Conflict }
+        change(id) { if (it.isOpen && !(paused && it.hasTimer())) ReadChange.Done(it.copy(paused = paused)) else ReadChange.Conflict }
 
     suspend fun finish(id: Long, finishedOn: LocalDate): ReadChange =
         change(id) {
             when {
-                !it.isOpen -> ReadChange.Conflict
+                !it.isOpen || it.hasTimer() -> ReadChange.Conflict
                 lastSessionDate(id)?.let { last -> finishedOn < last } == true -> sessionAfter
-                else -> it.copy(finishedOn = FinishDate(finishedOn), paused = false, rating = it.heldRating, heldRating = null).ifInOrder()
+                else -> it.finished(finishedOn).ifInOrder()
             }
         }
 
@@ -121,6 +125,8 @@ class ReadStore(private val database: Database) {
                 ReadChange.Invalid(mapOf("finishedOn" to "This read is finished, so it needs a finish date."))
             startedOn != null && firstSessionDate(id)?.let { first -> startedOn > first } == true ->
                 ReadChange.Invalid(mapOf("startedOn" to "There is a reading session before this date."))
+            startedOn != null && it.hasTimer() && startedOn > runningTimer()!!.date ->
+                ReadChange.Invalid(mapOf("startedOn" to "The timer was started before this date."))
             finishedOn.isOnlyYear && lastSessionDate(id) != null ->
                 ReadChange.Invalid(mapOf("finishedOn" to "This read has reading sessions, so it needs an exact date."))
             finishedOn?.day != null && lastSessionDate(id)?.let { last -> finishedOn.day < last } == true -> sessionAfter
@@ -132,17 +138,28 @@ class ReadStore(private val database: Database) {
     suspend fun rate(id: Long, rating: Int?): ReadChange =
         change(id) { if (it.isOpen) ReadChange.Conflict else ReadChange.Done(it.copy(rating = rating)) }
 
-    /** Returns whether there was such a Read. */
-    suspend fun delete(id: Long): Boolean = database.query { ReadRows.deleteWhere { ReadRows.id eq id } > 0 }
+    /** Deletes a Read, but with a running Timer only if that may be lost. */
+    suspend fun delete(id: Long, discardTimer: Boolean): Removal = database.query {
+        when {
+            !discardTimer && runningTimer()?.readId == id -> Removal.TIMER_RUNS
+            ReadRows.deleteWhere { ReadRows.id eq id } > 0 -> Removal.DONE
+            else -> Removal.NOT_FOUND
+        }
+    }
 
     /** Checks and saves in one transaction, so nothing can change the Read in between. */
     private suspend fun change(id: Long, decide: (Read) -> ReadChange): ReadChange = database.query {
         val read = readWithId(id) ?: return@query ReadChange.NotFound
         decide(read).also { change ->
-            if (change is ReadChange.Done) ReadRows.update({ ReadRows.id eq id }) { it.set(change.read) }
+            if (change is ReadChange.Done) write(change.read)
         }
     }
 }
+
+private fun Read.hasTimer() = runningTimer()?.readId == id
+
+private fun Read.finished(on: LocalDate, rating: Int? = heldRating) =
+    copy(finishedOn = FinishDate(on), paused = false, rating = rating, heldRating = null)
 
 private val sessionAfter = ReadChange.Invalid(mapOf("finishedOn" to "There is a reading session after this date."))
 
@@ -161,6 +178,27 @@ fun readWithId(id: Long): Read? = ReadRows.selectAll().where { ReadRows.id eq id
 /** For use inside another store's transaction. */
 fun insertFinishedRead(bookId: Long, finishedOn: FinishDate, rating: Int?) {
     ReadRows.insert { it.set(Read(0, bookId, startedOn = null, finishedOn, rating = rating)) }
+}
+
+/** The open Read of a Book, which goes on if it was paused, or else a new one. For use inside another store's transaction. */
+fun continueOrStartRead(bookId: Long, date: LocalDate): Read {
+    val open = readsOf(bookId).find { it.isOpen }
+    if (open == null) {
+        val read = Read(0, bookId, date)
+        return read.copy(id = ReadRows.insert { it.set(read) }[ReadRows.id])
+    }
+    return if (open.paused) open.copy(paused = false).also(::write) else open
+}
+
+/** For use inside another store's transaction. */
+fun pause(read: Read) = write(read.copy(paused = true))
+
+/** Finishes a Read that has a session. For use inside another store's transaction. */
+fun finishAfterLastSession(read: Read, rating: Int?) =
+    write(read.finished(lastSessionDate(read.id)!!, rating ?: read.heldRating))
+
+private fun write(read: Read) {
+    ReadRows.update({ ReadRows.id eq read.id }) { it.set(read) }
 }
 
 private fun readsOf(bookId: Long): List<Read> =
