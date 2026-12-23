@@ -16,7 +16,7 @@ against their current pages. Names may differ slightly.
 1. **Account.** Sign up at <https://www.oracle.com/cloud/free/>. It asks for a payment card to verify you. The home
    region cannot be changed later; Switzerland North (Zurich) is the closest.
 2. **Server.** In the console, create a compute instance:
-   - Image: Canonical Ubuntu 24.04.
+   - Image: Canonical Ubuntu 26.04 or 24.04. Older versions no longer get security updates.
    - Shape: `VM.Standard.E2.1.Micro` (AMD, 1 GB), or Ampere `VM.Standard.A1.Flex` with 1 OCPU and 6 GB where one is
      free. Both are marked "Always Free eligible".
    - Networking: a public subnet with a public IPv4 address.
