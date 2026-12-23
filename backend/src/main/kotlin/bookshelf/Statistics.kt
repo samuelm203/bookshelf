@@ -3,7 +3,7 @@ package bookshelf
 import java.time.LocalDate
 
 /** A Read with what the statistics need of its Book and its Reading Sessions. */
-data class ReadRecord(val finishedOn: LocalDate?, val pageCount: Int?, val sessions: List<RecordedSession>)
+data class ReadRecord(val finishedOn: FinishDate?, val pageCount: Int?, val sessions: List<RecordedSession>)
 
 data class YearTotals(val year: Int, val books: Int, val pages: Int)
 

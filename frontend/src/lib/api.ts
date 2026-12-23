@@ -30,7 +30,7 @@ export type CatalogueResults = {
   incomplete: boolean
 }
 
-/** One pass through a Book. Dates are ISO dates; the start of a past Read may be unknown. */
+/** One pass through a Book. Dates are ISO dates. Of a past Read the start may be unknown, and the finish only a year. */
 export type Read = {
   id: number
   status: ReadStatus

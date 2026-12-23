@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { FinishedOnField } from '@/components/FinishedOnField'
 import { RatingInput, Stars } from '@/components/Rating'
 import { ReadingSessions } from '@/components/ReadingSessions'
 import { StatusLabel } from '@/components/StatusLabel'
@@ -28,8 +29,8 @@ import {
   resumeRead,
   startRead,
   type Read,
-  type ReadDates,
 } from '@/lib/api'
+import { toFinishedOn } from '@/lib/finished-on'
 import { formatDate, today } from '@/lib/format'
 import { bookQuery, readsQuery, shelfQuery, useIsOwner } from '@/lib/queries'
 
@@ -254,30 +255,26 @@ const submitLabels = { start: 'Start', record: 'Add read', finish: 'Finish', cor
 
 function DatesForm({ bookId, task, close }: { bookId: number; task: DatesTask; close: () => void }) {
   const read = 'read' in task ? task.read : null
-  const [dates, setDates] = useState<ReadDates>(() => {
-    if (task.kind === 'record') return { startedOn: '', finishedOn: '' }
-    return {
-      startedOn: read ? read.startedOn : today(),
-      finishedOn: task.kind === 'finish' ? today() : (read?.finishedOn ?? null),
-    }
-  })
+  const [startedOn, setStartedOn] = useState(() => (task.kind === 'record' ? '' : read ? (read.startedOn ?? '') : today()))
+  const [finishedOn, setFinishedOn] = useState(() => toFinishedOn(task.kind === 'finish' ? today() : (read?.finishedOn ?? null)))
   const [incomplete, setIncomplete] = useState<FieldErrors>({})
   // A past read may lack its start date, both when it is recorded and when it is corrected.
   const startOptional = task.kind === 'record' || (task.kind === 'correct' && task.read.startedOn === null)
   const mutation = useReadMutation(
     bookId,
     () => {
-      if (task.kind === 'start') return startRead(bookId, dates.startedOn ?? '')
-      if (task.kind === 'record') return recordPastRead(bookId, dates)
-      if (task.kind === 'finish') return finishRead(task.read.id, dates.finishedOn ?? '')
-      return correctRead(task.read.id, dates)
+      if (task.kind === 'start') return startRead(bookId, startedOn)
+      if (task.kind === 'finish') return finishRead(task.read.id, finishedOn.text)
+      const dates = { startedOn: showsStart ? startedOn : null, finishedOn: showsFinish ? finishedOn.text : null }
+      return task.kind === 'record' ? recordPastRead(bookId, dates) : correctRead(task.read.id, dates)
     },
     close,
   )
-  const errors = { ...(mutation.error instanceof ApiError ? mutation.error.fieldErrors : {}), ...incomplete }
-  const showsStart = task.kind !== 'finish'
+  const errors: FieldErrors = { ...(mutation.error instanceof ApiError ? mutation.error.fieldErrors : {}), ...incomplete }
+  // Who only knows the year does not know when it began.
+  const showsStart = task.kind !== 'finish' && !finishedOn.onlyYear
   // The error covers a Read that was finished elsewhere after the form was opened.
-  const showsFinish = dates.finishedOn !== null || !!errors.finishedOn
+  const showsFinish = task.kind === 'record' || finishedOn.text !== '' || read?.finishedOn != null || !!errors.finishedOn
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -287,8 +284,7 @@ function DatesForm({ bookId, task, close }: { bookId: number; task: DatesTask; c
     else mutation.mutate()
   }
 
-  function change(changes: Partial<ReadDates>) {
-    setDates({ ...dates, ...changes })
+  function forgetErrors() {
     setIncomplete({})
     if (!mutation.isPending) mutation.reset()
   }
@@ -304,18 +300,24 @@ function DatesForm({ bookId, task, close }: { bookId: number; task: DatesTask; c
           id="startedOn"
           label={startOptional ? 'Started on (optional)' : 'Started on'}
           optional={startOptional}
-          value={dates.startedOn}
+          value={startedOn}
           error={errors.startedOn}
-          onChange={(startedOn) => change({ startedOn })}
+          onChange={(value) => {
+            setStartedOn(value)
+            forgetErrors()
+          }}
         />
       )}
       {showsFinish && (
-        <DateField
+        <FinishedOnField
           id="finishedOn"
-          label="Finished on"
-          value={dates.finishedOn}
+          value={finishedOn}
+          mayBeYear={task.kind !== 'finish'}
           error={errors.finishedOn}
-          onChange={(finishedOn) => change({ finishedOn })}
+          onChange={(value) => {
+            setFinishedOn(value)
+            forgetErrors()
+          }}
         />
       )}
       {mutation.isError && Object.keys(errors).length === 0 && <ErrorMessage error={mutation.error} />}
@@ -332,7 +334,7 @@ function DatesForm({ bookId, task, close }: { bookId: number; task: DatesTask; c
 type DateFieldProps = {
   id: string
   label: string
-  value: string | null
+  value: string
   error?: string
   optional?: boolean
   onChange: (value: string) => void
@@ -348,7 +350,7 @@ function DateField({ id, label, value, error, optional, onChange }: DateFieldPro
         type="date"
         required={!optional}
         max={today()}
-        value={value ?? ''}
+        value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={!!error}
         aria-describedby={error ? `${id}-error` : undefined}
