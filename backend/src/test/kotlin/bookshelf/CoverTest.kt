@@ -38,7 +38,7 @@ class CoverTest {
             assertContentEquals(JPEG, cover.readRawBytes())
             assertEquals("image/jpeg", cover.headers[HttpHeaders.ContentType])
             assertEquals("nosniff", cover.headers["X-Content-Type-Options"])
-            assertEquals("public, max-age=86400", cover.headers[HttpHeaders.CacheControl])
+            assertEquals("public, no-cache", cover.headers[HttpHeaders.CacheControl])
             val unchanged = client.get("/api/books/$id/cover") { header(HttpHeaders.IfNoneMatch, cover.headers[HttpHeaders.ETag]!!) }
             assertEquals(HttpStatusCode.NotModified, unchanged.status)
 

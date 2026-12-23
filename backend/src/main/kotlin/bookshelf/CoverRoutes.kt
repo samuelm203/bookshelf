@@ -20,7 +20,8 @@ fun Route.covers(covers: CoverStore) {
             val cover = call.bookId()?.let { covers.find(it) } ?: return@get call.respond(HttpStatusCode.NotFound)
             val tag = "\"${MessageDigest.getInstance("SHA-256").digest(cover.bytes).toHexString()}\""
             call.response.header(HttpHeaders.ETag, tag)
-            call.response.header(HttpHeaders.CacheControl, "public, max-age=86400")
+            // The address names the Book and not the image, so a browser must ask whether its copy is still the right one.
+            call.response.header(HttpHeaders.CacheControl, "public, no-cache")
             if (call.request.headers[HttpHeaders.IfNoneMatch] == tag) return@get call.respond(HttpStatusCode.NotModified)
             call.respondCover(cover)
         }
