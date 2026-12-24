@@ -20,7 +20,9 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { OnlineButton } from '@/components/OnlineButton'
 import { ApiError, removeBook, type Book } from '@/lib/api'
+import { useIsOffline } from '@/lib/connection'
 import { formatYear } from '@/lib/format'
 import { languageName } from '@/lib/languages'
 import { bookQuery, isNotFound, isUnauthorized, shelfQuery, timerQuery, useIsOwner, useTimer } from '@/lib/queries'
@@ -71,6 +73,7 @@ export function BookNotice({ error, retry }: { error: Error; retry: () => void }
 
 function BookView({ book }: { book: Book }) {
   const isOwner = useIsOwner()
+  const isOffline = useIsOffline()
   const { state } = useLocation()
   const details: [string, string | number | null][] = [
     ['First published', book.firstPublished && formatYear(book.firstPublished)],
@@ -98,9 +101,13 @@ function BookView({ book }: { book: Book }) {
           </div>
           {isOwner && (
             <div className="mt-6 flex flex-wrap gap-3">
-              <Button asChild>
-                <Link to={`/books/${book.id}/edit`}>Edit</Link>
-              </Button>
+              {isOffline ? (
+                <Button disabled>Edit</Button>
+              ) : (
+                <Button asChild>
+                  <Link to={`/books/${book.id}/edit`}>Edit</Link>
+                </Button>
+              )}
               {book.hasCover && <RemoveCoverButton bookId={book.id} />}
               <RemoveButton book={book} />
             </div>
@@ -130,7 +137,7 @@ function BookView({ book }: { book: Book }) {
             </dl>
           </section>
         )}
-        <NotesAndQuotes bookId={book.id} />
+        <NotesAndQuotes book={book} />
       </div>
     </article>
   )
@@ -168,7 +175,7 @@ function RemoveButton({ book }: { book: Book }) {
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="outline">Remove</Button>
+        <OnlineButton variant="outline">Remove</OnlineButton>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>

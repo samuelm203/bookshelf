@@ -53,8 +53,11 @@ private fun Route.bookTexts(name: String, store: BookTextStore, sessions: Sessio
         post {
             val bookId = call.idOf("id") ?: return@post call.respond(HttpStatusCode.NotFound)
             val details = call.receiveTextDetails(clock) ?: return@post
-            val added = store.add(bookId, details) ?: return@post call.respond(HttpStatusCode.NotFound)
-            call.respond(HttpStatusCode.Created, added.toResponse())
+            when (val added = store.add(bookId, details, call.entryKey)) {
+                is TextAddition.Done -> call.respond(HttpStatusCode.Created, added.text.toResponse())
+                TextAddition.NoBook -> call.respond(HttpStatusCode.NotFound)
+                TextAddition.Repeated -> call.respond(HttpStatusCode.NoContent)
+            }
         }
 
         route("/{textId}") {

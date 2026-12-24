@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { OnlineButton } from '@/components/OnlineButton'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -31,6 +32,7 @@ import {
   type Read,
 } from '@/lib/api'
 import { toFinishedOn } from '@/lib/finished-on'
+import { useIsOffline } from '@/lib/connection'
 import { formatDate, today } from '@/lib/format'
 import { bookQuery, readsQuery, shelfQuery, timerQuery, useIsOwner, useTimer } from '@/lib/queries'
 import { useStartTimer, useStopTimer } from '@/lib/timer'
@@ -95,13 +97,13 @@ export function Reads({ bookId, title }: { bookId: number; title: string }) {
         {isOwner && (
           <div className="flex flex-wrap gap-2">
             <TimerButton bookId={bookId} title={title} />
-            <Button variant="outline" onClick={() => ask({ kind: 'record' })}>
+            <OnlineButton variant="outline" onClick={() => ask({ kind: 'record' })}>
               Add past read
-            </Button>
+            </OnlineButton>
             {list.every((read) => read.status === 'finished') && (
-              <Button variant="outline" onClick={() => ask({ kind: 'start' })}>
+              <OnlineButton variant="outline" onClick={() => ask({ kind: 'start' })}>
                 {list.length > 0 ? 'Read again' : 'Start reading'}
-              </Button>
+              </OnlineButton>
             )}
           </div>
         )}
@@ -163,13 +165,13 @@ function TimerButton({ bookId, title }: { bookId: number; title: string }) {
   const start = useStartTimer(bookId)
   // Whether one runs is not known yet.
   if (timer === undefined) return null
-  if (timer?.bookId === bookId) return <Button onClick={() => stopTimer({})}>Stop timer</Button>
+  if (timer?.bookId === bookId) return <OnlineButton onClick={() => stopTimer({})}>Stop timer</OnlineButton>
 
   const begin = () => start.mutate()
   return (
     <>
       {start.isError && <ErrorMessage error={start.error} className="w-full" />}
-      <Button
+      <OnlineButton
         onClick={() => {
           if (start.isPending) return
           if (timer) stopTimer({ next: title, onSaved: begin, onDiscarded: begin })
@@ -177,7 +179,7 @@ function TimerButton({ bookId, title }: { bookId: number; title: string }) {
         }}
       >
         Start timer
-      </Button>
+      </OnlineButton>
     </>
   )
 }
@@ -204,6 +206,7 @@ function ReadRating({ bookId, read }: { bookId: number; read: Read }) {
   const mutation = useReadMutation(bookId, (rating: number | null) => rateRead(read.id, rating), undefined, `rating-${read.id}`)
   // Shown until it is saved. Kept here, because the mutation reports itself only after the click was drawn.
   const [chosen, setChosen] = useState<number | null>()
+  const isOffline = useIsOffline()
   function rate(rating: number | null) {
     setChosen(rating)
     // Only called for the latest choice.
@@ -214,6 +217,7 @@ function ReadRating({ bookId, read }: { bookId: number; read: Read }) {
       <RatingInput
         name={`rating-${read.id}`}
         context={read.finishedOn ? `for the read finished ${formatDate(read.finishedOn)}` : ''}
+        disabled={isOffline}
         rating={chosen === undefined ? (read.rating ?? null) : chosen}
         onChange={rate}
       />
@@ -243,7 +247,7 @@ function Controls({ bookId, read, canReopen, ask, askForDates }: ControlsProps) 
       <div className="mt-3 flex flex-wrap gap-2">
         {read.status !== 'finished' && (
           <>
-            <Button
+            <OnlineButton
               size="sm"
               onClick={() =>
                 hasTimer
@@ -252,9 +256,9 @@ function Controls({ bookId, read, canReopen, ask, askForDates }: ControlsProps) 
               }
             >
               Finish
-            </Button>
+            </OnlineButton>
             {/* Not disabled while saving, because that would take the keyboard focus away. */}
-            <Button
+            <OnlineButton
               size="sm"
               variant="outline"
               onClick={() => {
@@ -263,20 +267,20 @@ function Controls({ bookId, read, canReopen, ask, askForDates }: ControlsProps) 
               }}
             >
               {paused ? 'Resume' : 'Pause'}
-            </Button>
+            </OnlineButton>
           </>
         )}
         {canReopen && (
-          <Button size="sm" variant="outline" onClick={() => !reopening.isPending && reopening.mutate()}>
+          <OnlineButton size="sm" variant="outline" onClick={() => !reopening.isPending && reopening.mutate()}>
             Reopen
-          </Button>
+          </OnlineButton>
         )}
-        <Button size="sm" variant="outline" onClick={() => !editing.isPending && editing.mutate()}>
+        <OnlineButton size="sm" variant="outline" onClick={() => !editing.isPending && editing.mutate()}>
           Edit dates
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => ask({ kind: 'delete', read })}>
+        </OnlineButton>
+        <OnlineButton size="sm" variant="outline" onClick={() => ask({ kind: 'delete', read })}>
           Delete
-        </Button>
+        </OnlineButton>
       </div>
       {editing.isError && (
         <p role="alert" className="problem mt-2 text-sm">

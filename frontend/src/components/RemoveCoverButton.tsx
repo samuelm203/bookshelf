@@ -11,6 +11,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { OnlineButton } from '@/components/OnlineButton'
 import { ApiError, removeCover } from '@/lib/api'
 import { bookQuery, shelfQuery } from '@/lib/queries'
 
@@ -38,7 +39,7 @@ export function RemoveCoverButton({ bookId }: { bookId: number }) {
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="outline">Remove cover</Button>
+        <OnlineButton variant="outline">Remove cover</OnlineButton>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>

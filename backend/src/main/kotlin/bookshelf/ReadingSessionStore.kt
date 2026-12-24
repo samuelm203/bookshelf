@@ -41,6 +41,9 @@ sealed interface SessionChange {
     data class Done(val session: RecordedSession) : SessionChange
     data object NotFound : SessionChange
 
+    /** The session was added before, and is not added again. */
+    data object Repeated : SessionChange
+
     /** The Read is finished, so nothing can be added to it. */
     data object Conflict : SessionChange
 
@@ -78,9 +81,12 @@ class ReadingSessionStore(private val database: Database) {
         ReadingProgress(sessions, minutesLeft)
     }
 
-    suspend fun add(readId: Long, date: LocalDate, end: Position, minutes: Int?): SessionChange = database.query {
+    /** A session with a [key] is added only once. */
+    suspend fun add(readId: Long, date: LocalDate, end: Position, minutes: Int?, key: String?): SessionChange = database.query {
+        // Comes first, as the Read may be finished or gone since.
+        if (isSaved(key)) return@query SessionChange.Repeated
         val read = readWithId(readId) ?: return@query SessionChange.NotFound
-        addSession(read, date, end, minutes)
+        addSession(read, date, end, minutes).also { if (it is SessionChange.Done) rememberSaved(key) }
     }
 
     suspend fun correct(readId: Long, id: Long, date: LocalDate, end: Position, minutes: Int?): SessionChange = database.query {

@@ -1,3 +1,5 @@
+import { receivedAt, setOffline } from '@/lib/connection'
+
 /** Status of a Read. */
 export type ReadStatus = 'reading' | 'paused' | 'finished'
 
@@ -82,13 +84,25 @@ export class ApiError extends Error {
   }
 }
 
+const saveListeners = new Set<() => void>()
+
+/** Calls the listener after every change that the server has saved. */
+export const onSaved = (listener: () => void) => saveListeners.add(listener)
+
 async function request(path: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(`/api${path}`, init)
+  const response = await fetch(`/api${path}`, init).catch((error: unknown) => {
+    // Only the installed app has a service worker. Elsewhere there is nothing to show without a connection.
+    if (!(error instanceof DOMException && error.name === 'AbortError') && navigator.serviceWorker?.controller) setOffline(true)
+    throw error
+  })
+  if (receivedAt(response) !== null) setOffline(true)
   if (!response.ok) throw new ApiError(response, await response.json().catch(() => ({})))
+  // Looking for duplicates sends the details, but changes nothing.
+  if (init?.method && path !== '/books/duplicates') for (const listener of saveListeners) listener()
   return response
 }
 
-function withJson(method: string, body: unknown): RequestInit {
+function withJson(method: string, body: unknown) {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
 }
 
@@ -254,10 +268,8 @@ export async function getAllTexts(): Promise<TextOfBook[]> {
   return body.texts
 }
 
-/** Adds a Note or Quote, or replaces the one with the given id. */
-export async function saveBookText(kind: BookTextKind, bookId: number, id: number | null, details: BookTextDetails): Promise<void> {
-  const path = `/books/${bookId}/${kind}`
-  await (id === null ? request(path, withJson('POST', details)) : request(`${path}/${id}`, withJson('PUT', details)))
+export async function editBookText(kind: BookTextKind, bookId: number, id: number, details: BookTextDetails): Promise<void> {
+  await request(`/books/${bookId}/${kind}/${id}`, withJson('PUT', details))
 }
 
 /** Lets everyone see a Quote, or only the Owner. */
@@ -310,10 +322,27 @@ export async function getReadingProgress(readId: number): Promise<ReadingProgres
   return (await request(`/reads/${readId}/reading-sessions`)).json()
 }
 
-/** Adds a Reading Session, or corrects the one with the given id. */
-export async function saveReadingSession(readId: number, id: number | null, details: ReadingSessionDetails): Promise<void> {
-  const path = `/reads/${readId}/reading-sessions`
-  await (id === null ? request(path, withJson('POST', details)) : request(`${path}/${id}`, withJson('PUT', details)))
+export async function editReadingSession(readId: number, id: number, details: ReadingSessionDetails): Promise<void> {
+  await request(`/reads/${readId}/reading-sessions/${id}`, withJson('PUT', details))
+}
+
+/** A new Reading Session, Note or Quote. */
+export type NewEntry =
+  | { kind: 'session'; bookId: number; readId: number; details: ReadingSessionDetails }
+  | { kind: BookTextKind; bookId: number; details: BookTextDetails }
+
+/** How long the installed app waits before it keeps an entry on the device instead, in ms. */
+const PATIENCE = 15_000
+
+/** Adds an entry. One with a key may be sent again until there is an answer, and is still saved only once. */
+export async function addEntry(entry: NewEntry, key?: string): Promise<void> {
+  const path = entry.kind === 'session' ? `/reads/${entry.readId}/reading-sessions` : `/books/${entry.bookId}/${entry.kind}`
+  const init = withJson('POST', entry.details)
+  if (key === undefined) await request(path, init)
+  else {
+    const headers = { ...init.headers, 'Entry-Key': key }
+    await request(path, { ...init, headers, signal: AbortSignal.timeout(PATIENCE) })
+  }
 }
 
 export async function removeReadingSession(readId: number, id: number): Promise<void> {
@@ -343,8 +372,12 @@ export type Timer = {
 
 /** The running Timer, of which there is at most one. Only the Owner may ask for it. */
 export async function getTimer(): Promise<Timer | null> {
-  const body: { timer: Timer | null } = await (await request('/timer')).json()
-  return body.timer
+  const response = await request('/timer')
+  const { timer }: { timer: Timer | null } = await response.json()
+  const received = receivedAt(response)
+  if (!timer || received === null) return timer
+  // It has kept running since the device last heard of it.
+  return { ...timer, elapsedSeconds: timer.elapsedSeconds + Math.max(0, Math.floor((Date.now() - received) / 1000)) }
 }
 
 /** Starts a Timer, and with it a Read of the Book unless one is open. Refused while another one runs. */
