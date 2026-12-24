@@ -64,11 +64,8 @@ Settings are in `/etc/bookshelf.env`, readable by root only. To search Google Bo
 
 [filmreel](https://github.com/samuelm203/filmreel/tree/main/deploy) runs beside bookshelf with its own scripts, data and
 nightly update. Only Caddy is shared, because only one program can have ports 80 and 443: `Caddyfile` passes on the
-requests for `filmreel.samuelming.ch`. Caddy reads that file only when it starts, so restart it after a change:
-
-```bash
-sudo docker restart bookshelf-caddy-1
-```
+requests for `filmreel.samuelming.ch`. The update restarts Caddy when that file has
+changed.
 
 ## What the copies do not cover
 
