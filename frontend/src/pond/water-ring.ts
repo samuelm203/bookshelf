@@ -23,7 +23,7 @@ function colourAt(behind: number, even: boolean) {
   return CALM
 }
 
-/** Pixel water that covers the window, except for a hole around a point. samuelming.ch has the opposite of it. */
+/** Pixel water that covers the window, either except for a hole around a point or only around it. */
 export class WaterRing {
   private readonly context: CanvasRenderingContext2D
   private readonly pixels: Uint32Array
@@ -33,6 +33,8 @@ export class WaterRing {
   private readonly distances: Float32Array
   /** How large the hole has to be until no water is left, in pixels. */
   readonly reach: number
+  /** How far a flood has to come until all of the window is calm water, in pixels. */
+  readonly floodReach: number
 
   /** The centre is in px, seen from the upper left corner of the window. */
   constructor(context: CanvasRenderingContext2D, centre: Point, colours: SchemeColours) {
@@ -49,13 +51,24 @@ export class WaterRing {
       Math.hypot((at % width) - centre.x / size, Math.floor(at / width) - centre.y / size),
     )
     this.reach = this.distances.reduce((most, distance) => Math.max(most, distance), 0) + 1
+    this.floodReach = this.reach + WAVES
   }
 
-  /** With a radius of minus WAVES all of the water is still calm. */
+  /** Leaves a hole of this radius. With minus WAVES all of the water is still calm. */
   draw(radius: number) {
+    this.paint((distance) => distance - radius)
+  }
+
+  /** Covers the window around the point as far as this radius. */
+  flood(radius: number) {
+    this.paint((distance) => radius - distance)
+  }
+
+  /** Is told how far behind the edge of the water a pixel is that is this far from the centre. */
+  private paint(howFarBehind: (distance: number) => number) {
     const { distances, pixels, palette, image } = this
     for (let at = 0; at < pixels.length; at++) {
-      const behind = distances[at] - radius
+      const behind = howFarBehind(distances[at])
       const even = (at + Math.floor(at / image.width)) % 2 === 0
       pixels[at] = behind < 0 ? 0 : palette[colourAt(behind, even)]
     }
