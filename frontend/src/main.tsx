@@ -14,6 +14,7 @@ import { ManyBooksPage } from '@/pages/ManyBooksPage'
 import { NotesAndQuotesPage } from '@/pages/NotesAndQuotesPage'
 import { ShelfPage } from '@/pages/ShelfPage'
 import { StatisticsPage } from '@/pages/StatisticsPage'
+import { WaitingPage } from '@/pages/WaitingPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -41,6 +42,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/books/:id/edit" element={<EditBookPage />} />
             <Route path="/statistics" element={<StatisticsPage />} />
             <Route path="/notes-and-quotes" element={<NotesAndQuotesPage />} />
+            <Route path="/waiting" element={<WaitingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

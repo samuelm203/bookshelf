@@ -30,9 +30,11 @@ See [`deploy/README.md`](deploy/README.md).
 
 ## Put it on an iPhone
 
-Open the site in Safari, tap Share and then "Add to Home Screen". Log in once in the app. It then keeps a copy of the shelf, all Books with their Reads, Notes and Quotes, the statistics and the Yearly Goal on the phone, so everything can be read without a connection. Changes need a connection.
+Open the site in Safari, tap Share and then "Add to Home Screen". Log in once in the app. It then keeps a copy of the shelf, all Books with their Reads, Notes and Quotes, the statistics and the Yearly Goal on the phone, so everything can be read without a connection.
 
-Only the installed app keeps this copy, not an ordinary browser. Logging out deletes it, and so does a session that has ended, as soon as the app reaches the server again.
+New Reading Sessions, Notes and Quotes can be recorded without a connection as well. They wait on the phone and are sent once the app is open and reaches the server. Removing the app from the home screen deletes what is still waiting. All other changes need a connection.
+
+Only the installed app keeps this copy, not an ordinary browser. Logging out deletes it, along with what is still waiting, after asking. The copy is also deleted once the app learns from the server that the session has ended; what is waiting then stays hidden until the next login.
 
 ## Develop
 

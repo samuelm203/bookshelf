@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { onSaved, type Read, type Shelf } from '@/lib/api'
 import { isConnectionLost, onConnectionChange, receivedAt, setOffline } from '@/lib/connection'
+import { sendWaiting } from '@/lib/waiting'
 
 // The service worker keeps every answer that passes through it in here, and deletes it all with the session.
 const COPY = 'copy'
@@ -32,6 +33,8 @@ export function keepOnDevice(queryClient: QueryClient) {
   })
   // Asks the browser not to clear the copy when space gets short.
   void navigator.storage?.persist?.()
+
+  sendWaiting(queryClient)
 
   const refresh = () => void copyAll(MAX_AGE)
   if (worker.controller) setTimeout(refresh, SETTLING_TIME)

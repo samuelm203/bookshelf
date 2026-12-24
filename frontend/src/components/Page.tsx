@@ -1,11 +1,22 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, NavLink } from 'react-router'
 import { Pond } from '@/components/Pond'
 import { SchemePicker } from '@/components/SchemePicker'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
 import { ApiError, logout } from '@/lib/api'
 import { useIsOffline } from '@/lib/connection'
 import { shelfQuery, useIsOwner } from '@/lib/queries'
+import { discardAllWaiting, useWaiting } from '@/lib/waiting'
 
 /** Frame around every page: a pond with the content on it, and the footer. */
 export function Page({ isHome = false, children }: { isHome?: boolean; children: ReactNode }) {
@@ -46,10 +57,32 @@ export function Page({ isHome = false, children }: { isHome?: boolean; children:
   )
 }
 
-/** Says why everything that needs the server is locked. */
+/** Says why what needs the server is locked, and what still has to get there. */
 function OfflineNote() {
-  return <p role="status">{useIsOffline() && 'Offline. This is what was last loaded.'}</p>
+  const isOffline = useIsOffline()
+  const isOwner = useIsOwner()
+  const waiting = useWaiting()
+  const refused = waiting.filter(({ problem }) => problem !== null).length
+  return (
+    <div role="status">
+      {isOffline && <p>Offline. This is what was last loaded.</p>}
+      {waiting.length > 0 && (
+        <Link
+          to={isOwner ? '/waiting' : '/login'}
+          className="flex min-h-11 w-fit items-center underline decoration-2 underline-offset-4 hover:decoration-4"
+        >
+          {!isOwner
+            ? `Log in to send ${entries(waiting.length)}`
+            : refused > 0
+              ? `${entries(refused)} could not be saved`
+              : `${entries(waiting.length)} waiting`}
+        </Link>
+      )}
+    </div>
+  )
 }
+
+const entries = (count: number) => (count === 1 ? '1 entry' : `${count} entries`)
 
 /** Names the Books being read, if there are any. */
 function ReadingNow() {
@@ -124,6 +157,8 @@ export function Notice({ title, children }: { title: string; children?: ReactNod
 
 function LogoutButton() {
   const isOffline = useIsOffline()
+  const waiting = useWaiting()
+  const [isAsking, setIsAsking] = useState(false)
   const queryClient = useQueryClient()
   const mutation = useMutation({
     mutationFn: async () => {
@@ -135,7 +170,11 @@ function LogoutButton() {
       }
     },
     // Drop everything loaded as the Owner, so nothing private stays on a shared device.
-    onSuccess: () => queryClient.resetQueries(),
+    onSuccess: () => {
+      setIsAsking(false)
+      if (waiting.length > 0) discardAllWaiting()
+      return queryClient.resetQueries()
+    },
   })
 
   return (
@@ -148,11 +187,28 @@ function LogoutButton() {
       <button
         type="button"
         disabled={mutation.isPending || isOffline}
-        onClick={() => mutation.mutate()}
+        onClick={() => (waiting.length > 0 ? setIsAsking(true) : mutation.mutate())}
         className="pixel-text min-h-11 disabled:opacity-60 decoration-3 underline-offset-4 hover:underline"
       >
         Log out
       </button>
+      <AlertDialog open={isAsking} onOpenChange={setIsAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Log out anyway?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {waiting.length === 1 ? '1 entry has' : `${waiting.length} entries have`} not been saved yet. Logging out deletes{' '}
+              {waiting.length === 1 ? 'it' : 'them'} from this device.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Stay logged in</AlertDialogCancel>
+            <Button disabled={mutation.isPending || isOffline} onClick={() => mutation.mutate()}>
+              Log out
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

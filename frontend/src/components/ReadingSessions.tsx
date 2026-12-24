@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Field, MinutesField, ReachedField, type Unit } from '@/components/SessionFields'
+import { SessionForm } from '@/components/SessionForm'
+import { WaitingEntries } from '@/components/WaitingEntries'
 import { ProgressBar } from '@/components/ProgressBar'
 import {
   AlertDialog,
@@ -14,17 +15,16 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { OnlineButton } from '@/components/OnlineButton'
-import { Input } from '@/components/ui/input'
 import {
   ApiError,
+  editReadingSession,
   removeReadingSession,
-  saveReadingSession,
   type Read,
   type ReadingSession,
-  type ReadingSessionDetails,
 } from '@/lib/api'
-import { formatDate, formatMinutes, formatRoughly, today } from '@/lib/format'
+import { formatDate, formatMinutes, formatRoughly } from '@/lib/format'
 import { bookQuery, readingSessionsQuery } from '@/lib/queries'
+import { saveOrKeep, useWaiting } from '@/lib/waiting'
 
 /** Which form is open: none, the one for a new session, or the one that corrects a session. */
 type Form = null | 'add' | ReadingSession
@@ -32,6 +32,8 @@ type Form = null | 'add' | ReadingSession
 /** The progress of a Read and its Reading Sessions. Only for the Owner. */
 export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }) {
   const sessions = useQuery(readingSessionsQuery(bookId, read.id))
+  const book = useQuery(bookQuery(String(bookId))).data
+  const waiting = useWaiting().filter(({ entry }) => entry.kind === 'session' && entry.readId === read.id)
   const [form, setForm] = useState<Form>(null)
   const [listOpen, setListOpen] = useState(false)
   const summary = useRef<HTMLElement>(null)
@@ -104,15 +106,24 @@ export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }
           read={read}
           session={form === 'add' ? null : form}
           unit={latest?.percentage != null ? 'percentage' : 'page'}
+          save={(details) =>
+            form === 'add'
+              ? saveOrKeep({ kind: 'session', bookId, readId: read.id, details }, book?.title ?? '', {
+                  startedOn: read.startedOn ?? null,
+                  pageCount: book?.pageCount ?? null,
+                })
+              : editReadingSession(read.id, form.id, details)
+          }
           close={close}
         />
       ) : (
         canAdd && (
-          <OnlineButton ref={addButton} size="sm" variant="outline" className="justify-self-start" onClick={() => open('add')}>
+          <Button ref={addButton} size="sm" variant="outline" className="justify-self-start" onClick={() => open('add')}>
             Log reading
-          </OnlineButton>
+          </Button>
         )
       )}
+      <WaitingEntries entries={waiting} isOwner />
       {list.length > 0 && (
         <details open={listOpen} onToggle={(event) => setListOpen(event.currentTarget.open)}>
           <summary
@@ -185,126 +196,6 @@ const loadError = (error: Error) =>
   statusOf(error) === 401
     ? 'Your session has ended. Log in again to see your reading sessions.'
     : 'The reading sessions could not be loaded.'
-
-/** Saves a change to the sessions and refreshes them before calling [onDone]. */
-function useSessionMutation<T>(bookId: number, save: (input: T) => Promise<void>, onDone: () => void) {
-  const queryClient = useQueryClient()
-  const refresh = () => queryClient.invalidateQueries({ queryKey: bookQuery(String(bookId)).queryKey })
-  return useMutation({
-    mutationFn: save,
-    onSuccess: async () => {
-      await refresh()
-      onDone()
-    },
-    // The server may have refused because the Read or its sessions were changed elsewhere in the meantime.
-    onError: (error) => {
-      const status = statusOf(error)
-      if (status === 404 || status === 409) void refresh()
-    },
-  })
-}
-
-type SessionFormProps = { bookId: number; read: Read; session: ReadingSession | null; unit: Unit; close: () => void }
-
-function SessionForm({ bookId, read, session, unit, close }: SessionFormProps) {
-  const [entries, setEntries] = useState(() => ({
-    date: session?.date ?? today(),
-    unit: session ? (session.page !== null ? ('page' as const) : ('percentage' as const)) : unit,
-    reached: String(session?.page ?? session?.percentage ?? ''),
-    minutes: String(session?.minutes ?? ''),
-  }))
-  const id = useId()
-  const form = useRef<HTMLFormElement>(null)
-  const mutation = useSessionMutation(
-    bookId,
-    (details: ReadingSessionDetails) => saveReadingSession(read.id, session?.id ?? null, details),
-    close,
-  )
-  const errors = mutation.error instanceof ApiError ? mutation.error.fieldErrors : {}
-  const reachedError = errors.page ?? errors.percentage
-
-  useEffect(() => {
-    if (mutation.error) form.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus()
-  }, [mutation.error])
-
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    if (mutation.isPending) return
-    const reached = entries.reached === '' ? null : Number(entries.reached)
-    mutation.mutate({
-      date: entries.date,
-      page: entries.unit === 'page' ? reached : null,
-      percentage: entries.unit === 'percentage' ? reached : null,
-      minutes: entries.minutes === '' ? null : Number(entries.minutes),
-    })
-  }
-
-  function change(changes: Partial<typeof entries>) {
-    setEntries({ ...entries, ...changes })
-    // An earlier error may not apply to the new entries.
-    if (!mutation.isPending) mutation.reset()
-  }
-
-  const described = (field: string, error: string | undefined) => ({
-    id: `${id}-${field}`,
-    'aria-invalid': !!error,
-    'aria-describedby': error ? `${id}-${field}-error` : undefined,
-  })
-
-  return (
-    <form
-      ref={form}
-      onSubmit={submit}
-      noValidate
-      aria-label={session ? 'Edit reading session' : 'Log reading'}
-      className="surface-pale grid max-w-md gap-4 p-5"
-    >
-      <Field id={`${id}-date`} label="Date" error={errors.date}>
-        <Input
-          type="date"
-          required
-          autoFocus
-          min={read.startedOn ?? undefined}
-          max={read.finishedOn ?? today()}
-          value={entries.date}
-          readOnly={mutation.isPending}
-          onChange={(event) => change({ date: event.target.value })}
-          {...described('date', errors.date)}
-        />
-      </Field>
-      <ReachedField id={id} value={entries} error={reachedError} disabled={mutation.isPending} onChange={change} />
-      <MinutesField
-        id={id}
-        value={entries.minutes}
-        error={errors.minutes}
-        disabled={mutation.isPending}
-        onChange={(minutes) => change({ minutes })}
-      />
-      {mutation.isError && (
-        <p role="alert" className="problem">
-          {saveError(mutation.error)}
-        </p>
-      )}
-      <div className="flex gap-2">
-        <Button type="submit" disabled={mutation.isPending}>
-          {session ? 'Save changes' : 'Save session'}
-        </Button>
-        <Button type="button" variant="outline" disabled={mutation.isPending} onClick={close}>
-          Cancel
-        </Button>
-      </div>
-    </form>
-  )
-}
-
-function saveError(error: Error): string {
-  const status = statusOf(error)
-  if (status === 400) return 'Some details need another look.'
-  if (status === 401) return 'Your session has ended. Log in again in another tab, then save.'
-  if (status === 404) return 'This is no longer on the shelf.'
-  if (status === 409) return 'This read is finished, so no session can be added to it.'
-  return 'Saving failed. Check your connection and try again.'
-}
 
 type DeleteProps = { bookId: number; readId: number; session: ReadingSession; onRemoved: () => void }
 

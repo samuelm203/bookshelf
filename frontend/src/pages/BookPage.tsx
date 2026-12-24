@@ -137,7 +137,7 @@ function BookView({ book }: { book: Book }) {
             </dl>
           </section>
         )}
-        <NotesAndQuotes bookId={book.id} />
+        <NotesAndQuotes book={book} />
       </div>
     </article>
   )

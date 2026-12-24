@@ -1,4 +1,4 @@
-import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
   ApiError,
   getAllTexts,
@@ -56,6 +56,15 @@ export const allTextsQuery = queryOptions({
   gcTime: 0,
   retry,
 })
+
+export async function refreshTexts(queryClient: QueryClient, kind: BookTextKind, bookId: number) {
+  // The shelf chooses anew, as it may show a Quote that has changed.
+  if (kind === 'quotes') queryClient.removeQueries({ queryKey: shelfQuotesQuery.queryKey })
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: bookTextsQuery(kind, bookId).queryKey }),
+    queryClient.invalidateQueries({ queryKey: allTextsQuery.queryKey }),
+  ])
+}
 
 /** The Notes or Quotes of a Book, for use in what only the Owner sees. */
 export function useBookTexts(kind: BookTextKind, bookId: number) {
