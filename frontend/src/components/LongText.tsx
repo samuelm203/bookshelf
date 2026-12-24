@@ -1,10 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 
-type LongTextProps = { text: string; isQuote: boolean; className?: string }
+type LongTextProps = {
+  text: string
+  isQuote: boolean
+  /** Whether a Quote stands in quotation marks. */
+  hasMarks?: boolean
+  className?: string
+}
 
 /** The text of a Note or Quote. A long one is cut off after eight lines until it is asked for. */
-export function LongText({ text, isQuote, className = '' }: LongTextProps) {
+export function LongText({ text, isQuote, hasMarks = isQuote, className = '' }: LongTextProps) {
   const id = useId()
   const paragraph = useRef<HTMLParagraphElement>(null)
   const [isWhole, setIsWhole] = useState(false)
@@ -23,7 +29,7 @@ export function LongText({ text, isQuote, className = '' }: LongTextProps) {
     return () => observer.disconnect()
   }, [isWhole, text])
 
-  const marks = isQuote ? "before:content-['“'] after:content-['”']" : ''
+  const marks = hasMarks ? "before:content-['“'] after:content-['”']" : ''
   const content = (
     <p
       id={id}
