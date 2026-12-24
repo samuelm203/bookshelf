@@ -60,6 +60,16 @@ All commands run on the server.
 Settings are in `/etc/bookshelf.env`, readable by root only. To search Google Books as well, add the line
 `BOOKSHELF_GOOGLE_BOOKS_KEY=<key>` there and run `sudo /opt/bookshelf/deploy/set-password.sh`, which restarts the app.
 
+## filmreel on the same server
+
+[filmreel](https://github.com/samuelm203/filmreel/tree/main/deploy) runs beside bookshelf with its own scripts, data and
+nightly update. Only Caddy is shared, because only one program can have ports 80 and 443: `Caddyfile` passes on the
+requests for `filmreel.samuelming.ch`. Caddy reads that file only when it starts, so restart it after a change:
+
+```bash
+sudo docker restart bookshelf-caddy-1
+```
+
 ## What the copies do not cover
 
 The copies are kept for two weeks in `/var/backups/bookshelf`, on the server itself. They help after a mistake or a
