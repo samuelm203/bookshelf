@@ -76,7 +76,8 @@ fun Route.readingSessions(store: ReadingSessionStore, sessions: Sessions, clock:
         post {
             val readId = call.idOf("id") ?: return@post call.respond(HttpStatusCode.NotFound)
             val details = call.receiveDetails(clock) ?: return@post
-            call.respondTo(store.add(readId, LocalDate.parse(details.date), details.end, details.minutes?.toInt()), HttpStatusCode.Created)
+            val added = store.add(readId, LocalDate.parse(details.date), details.end, details.minutes?.toInt(), call.entryKey)
+            call.respondTo(added, HttpStatusCode.Created)
         }
 
         route("/{sessionId}") {
@@ -110,6 +111,7 @@ private suspend fun ApplicationCall.receiveDetails(clock: Clock): ReadingSession
 suspend fun ApplicationCall.respondTo(change: SessionChange, success: HttpStatusCode = HttpStatusCode.OK) = when (change) {
     is SessionChange.Done -> respond(success, change.session.toResponse())
     is SessionChange.Invalid -> respond(HttpStatusCode.BadRequest, ProblemsResponse(change.problems))
+    SessionChange.Repeated -> respond(HttpStatusCode.NoContent)
     SessionChange.NotFound -> respond(HttpStatusCode.NotFound)
     SessionChange.Conflict -> respond(HttpStatusCode.Conflict)
 }

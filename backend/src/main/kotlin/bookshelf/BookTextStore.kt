@@ -17,6 +17,15 @@ import org.jetbrains.exposed.v1.jdbc.update
 /** A Note or a Quote. Only a Quote can be public, so [isPublic] is null for a Note. */
 data class BookText(val id: Long, val details: BookTextDetails, val isPublic: Boolean?)
 
+/** What came of adding a Note or a Quote. */
+sealed interface TextAddition {
+    data class Done(val text: BookText) : TextAddition
+    data object NoBook : TextAddition
+
+    /** The text was added before, and is not added again. */
+    data object Repeated : TextAddition
+}
+
 /** A public Quote as everyone sees it. */
 data class PublicQuote(val bookId: Long, val text: String)
 
@@ -58,15 +67,18 @@ sealed class BookTextStore(
             .map { it[rows.bookId] to it.toBookText() }
     }
 
-    /** Returns null if there is no such Book. */
-    suspend fun add(bookId: Long, details: BookTextDetails): BookText? = database.query {
-        if (!bookExists(bookId)) return@query null
+    /** A text with a [key] is added only once. */
+    suspend fun add(bookId: Long, details: BookTextDetails, key: String?): TextAddition = database.query {
+        // Comes first, as the Book may be gone since.
+        if (isSaved(key)) return@query TextAddition.Repeated
+        if (!bookExists(bookId)) return@query TextAddition.NoBook
         val id = rows.insert {
             it[rows.bookId] = bookId
             it.set(details)
         }[rows.id]
+        rememberSaved(key)
         // A new Quote is private.
-        BookText(id, details, isPublic?.let { false })
+        TextAddition.Done(BookText(id, details, isPublic?.let { false }))
     }
 
     /** Returns null if the Book has no such text. */
