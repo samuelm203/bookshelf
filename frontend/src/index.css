@@ -113,9 +113,9 @@
   @apply font-heading text-2xl leading-tight font-semibold;
 }
 
-/* Calm water over the window until the page comes up from it, see arrival.ts. */
+/* Calm water over the window until the page comes up from it, see arrival.ts. departure.ts lets it rise again. */
 [data-arriving] body::after,
-.arrival-water {
+.dive-water {
   position: fixed;
   inset: 0;
   z-index: 100;
@@ -126,7 +126,7 @@
   background: var(--deep);
   content: '';
 }
-.arrival-water {
+.dive-water {
   image-rendering: pixelated;
 }
 

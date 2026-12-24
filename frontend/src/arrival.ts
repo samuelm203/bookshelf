@@ -31,7 +31,7 @@ export async function arrive(queryClient: QueryClient) {
     return
   }
   canvas.ariaHidden = 'true'
-  canvas.className = 'arrival-water'
+  canvas.className = 'dive-water'
   document.body.append(canvas)
   const ring = new WaterRing(context, { x: innerWidth / 2, y: innerHeight / 2 }, schemeColours(canvas))
   ring.draw(-WAVES)
