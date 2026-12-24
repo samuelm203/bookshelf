@@ -5,7 +5,8 @@ set -euo pipefail
 source "$(dirname "$0")/common.sh"
 
 main() {
-  local deployed_file=$DATA_DIR/.deployed latest
+  local deployed_file=$DATA_DIR/.deployed before latest
+  before=$(git -C "$REPO_DIR" rev-parse HEAD)
   git -C "$REPO_DIR" fetch -q origin main
   latest=$(git -C "$REPO_DIR" rev-parse origin/main)
   if [[ -f $deployed_file && $(<"$deployed_file") == "$latest" ]]; then
@@ -19,15 +20,12 @@ main() {
     return 1
   fi
   git -C "$REPO_DIR" reset -q --hard "$latest"
-  compose pull -q caddy
-  compose up -d
-
-  if ! wait_until_healthy; then
+  if ! start "$before" "$latest"; then
     echo "The new version does not start." >&2
     if docker image inspect bookshelf:previous >/dev/null 2>&1; then
       docker tag bookshelf:previous bookshelf:current
-      compose up -d
-      echo "The version before it is running again." >&2
+      git -C "$REPO_DIR" reset -q --hard "$before"
+      start "$latest" "$before" && echo "The version before it is running again." >&2
     fi
     return 1
   fi
@@ -35,6 +33,14 @@ main() {
   echo "$latest" >"$deployed_file"
   docker image prune -f >/dev/null
   echo "Now running $latest"
+}
+
+# Starts what is now current, after the files here have changed from one commit to another.
+start() {
+  compose pull -q caddy || echo "Caddy could not be updated and stays as it is." >&2
+  # Caddy keeps the file it was started with.
+  git -C "$REPO_DIR" diff --quiet "$1" "$2" -- deploy/Caddyfile || compose rm -sf caddy
+  compose up -d && wait_until_healthy
 }
 
 # Read as a whole before it runs, because the update replaces this file.

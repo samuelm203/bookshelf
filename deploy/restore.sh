@@ -11,9 +11,12 @@ if [[ ! -f $copy ]]; then
 fi
 [[ $(sqlite3 "$copy" "PRAGMA integrity_check") == ok ]] || { echo "This copy is damaged." >&2; exit 1; }
 
+# Set aside first, because saving what is there drops old copies, maybe this one.
+restored=$DATA_DIR/restored.db
+cp "$copy" "$restored"
 compose stop app
 "$REPO_DIR/deploy/backup.sh"
 rm -f "$DATA_DIR"/bookshelf.db-wal "$DATA_DIR"/bookshelf.db-shm
-cp "$copy" "$DATA_DIR/bookshelf.db"
+mv "$restored" "$DATA_DIR/bookshelf.db"
 compose up -d
 wait_until_healthy && echo "Restored $copy"
