@@ -5,3 +5,11 @@
 		header_up X-Real-IP {remote_host}
 	}
 }
+
+# filmreel, a separate app on the same server. While it is not running, only its own address fails.
+filmreel.samuelming.ch {
+	encode gzip
+	reverse_proxy filmreel:8080 {
+		header_up X-Real-IP {remote_host}
+	}
+}
