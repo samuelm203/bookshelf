@@ -7,6 +7,7 @@ import { arrive } from '@/arrival'
 import { ScrollToTop } from '@/components/ScrollToTop'
 import { WithTimer } from '@/components/TimerBar'
 import { keepOnDevice } from '@/lib/device-copy'
+import { whenLoggedOutElsewhere } from '@/lib/logout'
 import { AddBookPage, EditBookPage } from '@/pages/BookFormPage'
 import { BookPage } from '@/pages/BookPage'
 import { LoginPage } from '@/pages/LoginPage'
@@ -27,6 +28,9 @@ const queryClient = new QueryClient({
 
 void arrive(queryClient)
 keepOnDevice(queryClient)
+
+// As after logging out here, nothing private stays.
+whenLoggedOutElsewhere(() => void queryClient.resetQueries())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

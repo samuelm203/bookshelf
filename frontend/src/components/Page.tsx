@@ -16,6 +16,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { ApiError, logout } from '@/lib/api'
 import { useIsOffline } from '@/lib/connection'
+import { discardEntries, useEntries } from '@/lib/entries'
+import { announceLogout } from '@/lib/logout'
 import { shelfQuery, useIsOwner } from '@/lib/queries'
 import { discardAllWaiting, useWaiting } from '@/lib/waiting'
 
@@ -166,6 +168,8 @@ export function Notice({ title, children }: { title: string; children?: ReactNod
 function LogoutButton() {
   const isOffline = useIsOffline()
   const waiting = useWaiting()
+  const entries = useEntries()
+  const unsaved = waiting.length + entries.length
   const [isAsking, setIsAsking] = useState(false)
   const queryClient = useQueryClient()
   const mutation = useMutation({
@@ -181,6 +185,8 @@ function LogoutButton() {
     onSuccess: () => {
       setIsAsking(false)
       if (waiting.length > 0) discardAllWaiting()
+      discardEntries()
+      announceLogout()
       return queryClient.resetQueries()
     },
   })
@@ -195,7 +201,7 @@ function LogoutButton() {
       <button
         type="button"
         disabled={mutation.isPending || isOffline}
-        onClick={() => (waiting.length > 0 ? setIsAsking(true) : mutation.mutate())}
+        onClick={() => (unsaved > 0 ? setIsAsking(true) : mutation.mutate())}
         className="pixel-text min-h-11 disabled:opacity-60 decoration-3 underline-offset-4 hover:underline"
       >
         Log out
@@ -205,8 +211,13 @@ function LogoutButton() {
           <AlertDialogHeader>
             <AlertDialogTitle>Log out anyway?</AlertDialogTitle>
             <AlertDialogDescription>
-              {waiting.length === 1 ? '1 entry has' : `${waiting.length} entries have`} not been saved yet. Logging out deletes{' '}
-              {waiting.length === 1 ? 'it' : 'them'} from this device.
+              {[
+                waiting.length > 0 && (waiting.length === 1 ? '1 entry' : `${waiting.length} entries`),
+                entries.length > 0 && (entries.length === 1 ? '1 book on your list' : `${entries.length} books on your list`),
+              ]
+                .filter(Boolean)
+                .join(' and ')}{' '}
+              {unsaved === 1 ? 'has' : 'have'} not been saved yet. Logging out deletes {unsaved === 1 ? 'it' : 'them'} from this device.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

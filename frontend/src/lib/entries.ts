@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import type { BookDetails, CatalogueBook, Duplicate, FieldErrors } from '@/lib/api'
 import { toFinishedOn, type FinishedOn } from '@/lib/finished-on'
 
@@ -49,23 +49,44 @@ function stored(): Entry[] {
   }
 }
 
-/** The Books collected so far, which this device keeps until they are saved. */
-export function useEntries() {
-  const [entries, setEntries] = useState(stored)
-  useEffect(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(entries))
-    } catch {
-      // Without storage the list lasts until the page is left.
-    }
-  }, [entries])
+let entries = stored()
+const listeners = new Set<() => void>()
 
-  return {
-    entries,
-    /** Puts an entry on top. */
-    add: (entry: Entry) => setEntries((current) => [entry, ...current]),
-    change: (key: string, changes: Partial<Entry>) =>
-      setEntries((current) => current.map((entry) => (entry.key === key ? { ...entry, ...changes } : entry))),
-    remove: (key: string) => setEntries((current) => current.filter((entry) => entry.key !== key)),
-  }
+function show(next: Entry[]) {
+  entries = next
+  for (const listener of listeners) listener()
 }
+
+/** Writes at once rather than after drawing, so that closing the tab loses nothing. */
+function store(next: Entry[]) {
+  try {
+    if (next.length > 0) localStorage.setItem(KEY, JSON.stringify(next))
+    else localStorage.removeItem(KEY)
+  } catch {
+    // Without storage the list lasts until the site is left.
+  }
+  show(next)
+}
+
+// Another tab has changed the list, or logged out. The key is missing if everything was deleted.
+addEventListener('storage', ({ key }) => {
+  if (key === KEY || key === null) show(stored())
+})
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/** The Books collected so far, which this device keeps until they are saved. */
+export const useEntries = () => useSyncExternalStore(subscribe, () => entries)
+
+/** Puts an entry on top. */
+export const addEntry = (entry: Entry) => store([entry, ...entries])
+
+export const changeEntry = (key: string, changes: Partial<Entry>) =>
+  store(entries.map((entry) => (entry.key === key ? { ...entry, ...changes } : entry)))
+
+export const removeEntry = (key: string) => store(entries.filter((entry) => entry.key !== key))
+
+export const discardEntries = () => store([])

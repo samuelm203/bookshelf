@@ -34,6 +34,5 @@ fun Route.covers(covers: CoverStore) {
 }
 
 suspend fun ApplicationCall.respondCover(cover: CoverImage) {
-    response.header("X-Content-Type-Options", "nosniff")
     respondBytes(cover.bytes, ContentType.parse(cover.type))
 }

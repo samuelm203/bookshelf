@@ -28,11 +28,15 @@ fun Application.bookshelf(
     val reads = ReadStore(database)
     val covers = CoverStore(database)
 
+    install(securityHeaders(config.frontend))
     install(ContentNegotiation) { json() }
     install(RequestBodyLimit) { bodyLimit { 1024 * 1024 } }
 
     routing {
-        get("/health") { call.respondText("ok") }
+        get("/health") {
+            // Everyone may ask, so the answer does not say what is wrong.
+            if (database.isUsable()) call.respondText("ok") else call.respond(HttpStatusCode.ServiceUnavailable)
+        }
 
         route("/api") {
             install(ownerWrites(sessions))
