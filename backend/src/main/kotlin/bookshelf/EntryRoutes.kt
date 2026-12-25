@@ -35,7 +35,7 @@ private data class Entry(
 }
 
 @Serializable
-private data class EntryResponse(val bookId: Long, val hasCover: Boolean)
+private data class EntryResponse(val bookId: Long?, val hasCover: Boolean)
 
 fun Route.entries(books: BookStore, reads: ReadStore, covers: CoverStore, catalogues: Catalogues, clock: Clock) {
     post("/entries") {
@@ -47,13 +47,13 @@ fun Route.entries(books: BookStore, reads: ReadStore, covers: CoverStore, catalo
         if (entry.bookId != null) {
             val book = books.find(entry.bookId) ?: return@post call.respond(HttpStatusCode.NotFound)
             // The Book may be removed in the meantime.
-            val isKept = finishedOn == null || reads.recordOnce(book.id, finishedOn, entry.rating)
+            val isKept = finishedOn == null || reads.recordOnce(book.id, finishedOn, entry.rating, call.entryKey)
             if (!isKept) return@post call.respond(HttpStatusCode.NotFound)
             return@post call.respond(EntryResponse(book.id, covers.has(book.id)))
         }
 
         // The Book and its Read are saved together or not at all, so that a failed entry can simply be sent again.
-        val result = books.add(entry.details, allowDuplicate = false) { id ->
+        val result = books.add(entry.details, allowDuplicate = false, call.entryKey) { id ->
             if (finishedOn != null) insertFinishedRead(id, finishedOn, entry.rating)
         }
         when (result) {
@@ -64,6 +64,10 @@ fun Route.entries(books: BookStore, reads: ReadStore, covers: CoverStore, catalo
             }
             is SaveResult.Duplicates -> call.respondDuplicates(result.books, HttpStatusCode.Conflict)
             SaveResult.NotFound -> call.respond(HttpStatusCode.NotFound)
+            is SaveResult.Repeated -> {
+                val id = result.book?.id
+                call.respond(EntryResponse(id, id != null && covers.has(id)))
+            }
         }
     }
 

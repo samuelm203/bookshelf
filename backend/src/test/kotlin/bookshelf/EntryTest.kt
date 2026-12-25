@@ -15,7 +15,7 @@ import kotlin.test.assertEquals
 
 private const val DUNE = """{"title":"Dune","authors":["Frank Herbert"]}"""
 
-private suspend fun Owner.enter(entry: String) = post("/api/entries", entry)
+private suspend fun Owner.enter(entry: String, key: String? = null) = post("/api/entries", entry, key)
 private suspend fun Owner.field(book: Long, name: String) = get("/api/books/$book").json()[name]?.jsonPrimitive?.content
 private suspend fun Owner.finishDates(book: Long) =
     Regex(""""finishedOn":"([^"]*)"""").findAll(get("/api/books/$book/reads").bodyAsText()).map { it.groupValues[1] }.toList()
@@ -78,19 +78,62 @@ class EntryTest {
     }
 
     @Test
-    fun `an entry for a Book on the shelf adds only a Read, and only once`() = bookshelfTest {
+    fun `an entry for a Book on the shelf adds only a Read`() = bookshelfTest {
         val owner = client.owner()
         val id = owner.add(DUNE).id()
 
-        repeat(2) {
-            assertEquals(HttpStatusCode.OK, owner.enter("""{"bookId":$id,"finishedOn":"2019","rating":3}""").status)
-        }
+        assertEquals(HttpStatusCode.OK, owner.enter("""{"bookId":$id,"finishedOn":"2019","rating":3}""").status)
         assertEquals(HttpStatusCode.OK, owner.enter("""{"bookId":$id,"finishedOn":"2020-02-01"}""").status)
         assertEquals(HttpStatusCode.OK, owner.enter("""{"bookId":$id}""").status)
 
         assertEquals(listOf("2020-02-01", "2019"), owner.finishDates(id))
         assertEquals(listOf("Dune"), client.shelfTitles())
         assertEquals(HttpStatusCode.NotFound, owner.enter("""{"bookId":99,"finishedOn":"2019"}""").status)
+    }
+
+    @Test
+    fun `two Reads of a Book in the same year are both kept, each only once`() = bookshelfTest {
+        val owner = client.owner()
+        val id = owner.add(DUNE).id()
+
+        for ((key, rating) in listOf("first" to 3, "first" to 3, "second" to 5, "second" to 5)) {
+            val answer = owner.enter("""{"bookId":$id,"finishedOn":"2020","rating":$rating}""", key)
+            assertEquals(HttpStatusCode.OK, answer.status)
+        }
+
+        assertEquals(listOf("2020", "2020"), owner.finishDates(id))
+        val ratings = Regex(""""rating":(\d)""").findAll(owner.get("/api/books/$id/reads").bodyAsText()).map { it.groupValues[1] }
+        assertEquals(setOf("3", "5"), ratings.toSet())
+    }
+
+    @Test
+    fun `a new Book that is sent again with its key is saved once`() = bookshelfTest {
+        val owner = client.owner()
+        val entry = """{"details":$DUNE,"finishedOn":"2019"}"""
+
+        val id = owner.enter(entry, "key").bookId()
+        val again = owner.enter(entry, "key")
+        // The Book was pointed out in the meantime, so the same entry is now meant for the one on the shelf.
+        val pointedOut = owner.enter("""{"bookId":$id,"finishedOn":"2019"}""", "key")
+
+        assertEquals(listOf(HttpStatusCode.OK, HttpStatusCode.OK), listOf(again.status, pointedOut.status))
+        assertEquals(id, again.bookId())
+        assertEquals(listOf("Dune"), client.shelfTitles())
+        assertEquals(listOf("2019"), owner.finishDates(id))
+
+        owner.remove(id)
+        assertEquals(HttpStatusCode.OK, owner.enter(entry, "key").status)
+        assertEquals(emptyList(), client.shelfTitles())
+    }
+
+    @Test
+    fun `an entry refused as a duplicate can be sent for the Book on the shelf with the same key`() = bookshelfTest {
+        val owner = client.owner()
+        val id = owner.add(DUNE).id()
+
+        assertEquals(HttpStatusCode.Conflict, owner.enter("""{"details":$DUNE,"finishedOn":"2019"}""", "key").status)
+        assertEquals(HttpStatusCode.OK, owner.enter("""{"bookId":$id,"finishedOn":"2019"}""", "key").status)
+        assertEquals(listOf("2019"), owner.finishDates(id))
     }
 
     @Test

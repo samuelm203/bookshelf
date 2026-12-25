@@ -106,6 +106,9 @@ function withJson(method: string, body: unknown) {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
 }
 
+/** Lets a request be sent again without saving anything twice. */
+const withKey = (init: ReturnType<typeof withJson>, key: string) => ({ ...init, headers: { ...init.headers, 'Entry-Key': key } })
+
 export const getShelf = async (): Promise<Shelf> => (await request('/shelf')).json()
 
 /** A few public Quotes, others each time. */
@@ -147,8 +150,9 @@ export type EntryDetails = {
   rating: number | null
 }
 
-export const saveEntry = async (entry: EntryDetails): Promise<{ bookId: number; hasCover: boolean }> =>
-  (await request('/entries', withJson('POST', entry))).json()
+/** With the same key it may be sent again, and is still saved only once. */
+export const saveEntry = async (entry: EntryDetails, key: string): Promise<{ hasCover: boolean }> =>
+  (await request('/entries', withKey(withJson('POST', entry), key))).json()
 
 /** The Books on the shelf that are probably the same as the given one. */
 export async function findDuplicates(details: BookDetails): Promise<Duplicate[]> {
@@ -339,10 +343,7 @@ export async function addEntry(entry: NewEntry, key?: string): Promise<void> {
   const path = entry.kind === 'session' ? `/reads/${entry.readId}/reading-sessions` : `/books/${entry.bookId}/${entry.kind}`
   const init = withJson('POST', entry.details)
   if (key === undefined) await request(path, init)
-  else {
-    const headers = { ...init.headers, 'Entry-Key': key }
-    await request(path, { ...init, headers, signal: AbortSignal.timeout(PATIENCE) })
-  }
+  else await request(path, { ...withKey(init, key), signal: AbortSignal.timeout(PATIENCE) })
 }
 
 export async function removeReadingSession(readId: number, id: number): Promise<void> {

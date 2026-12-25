@@ -168,6 +168,7 @@ private suspend fun ApplicationCall.respondSaved(
     is SaveResult.Saved -> respond(status, result.book.toResponse(reads.of(result.book.id), hasCover))
     is SaveResult.Duplicates -> respondDuplicates(result.books, HttpStatusCode.Conflict)
     SaveResult.NotFound -> respond(HttpStatusCode.NotFound)
+    is SaveResult.Repeated -> respond(HttpStatusCode.NoContent)
 }
 
 suspend fun ApplicationCall.respondDuplicates(books: List<Book>, status: HttpStatusCode) =
