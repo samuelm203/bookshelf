@@ -28,7 +28,10 @@ class Owner(private val client: HttpClient, private val session: String) {
         json(null)
         language?.let { header(HttpHeaders.AcceptLanguage, it) }
     }
-    suspend fun post(path: String, body: String): HttpResponse = client.post(path) { json(body) }
+    suspend fun post(path: String, body: String, key: String? = null): HttpResponse = client.post(path) {
+        json(body)
+        key?.let { header("Entry-Key", it) }
+    }
     suspend fun put(path: String, body: String): HttpResponse = client.put(path) { json(body) }
     suspend fun delete(path: String): HttpResponse = client.delete(path) { json(null) }
     suspend fun removeCover(id: Long): HttpResponse = client.delete("/api/books/$id/cover") { json(null) }

@@ -39,6 +39,8 @@ sealed interface SaveResult {
     /** Nothing was saved, because these Books are probably the same one. */
     data class Duplicates(val books: List<Book>) : SaveResult
     data object NotFound : SaveResult
+    /** It was saved before. The Book may be gone by now. */
+    data class Repeated(val book: Book?) : SaveResult
 }
 
 class BookStore(private val database: Database) {
@@ -54,14 +56,21 @@ class BookStore(private val database: Database) {
         )
     }
 
-    /** Adds a Book. What [also] does with its id happens in the same transaction. */
-    suspend fun add(details: BookDetails, allowDuplicate: Boolean, also: (Long) -> Unit = {}): SaveResult = saving.withLock {
+    /** Adds a Book, once if it has a key. What [also] does with its id happens in the same transaction. */
+    suspend fun add(
+        details: BookDetails,
+        allowDuplicate: Boolean,
+        key: String? = null,
+        also: (Long) -> Unit = {},
+    ): SaveResult = saving.withLock {
+        if (database.query { isSaved(key) }) return SaveResult.Repeated(duplicatesOf(details).firstOrNull())
         val duplicates = if (allowDuplicate) emptyList() else duplicatesOf(details)
         if (duplicates.isNotEmpty()) return SaveResult.Duplicates(duplicates)
         database.query {
             val id = BookRows.insert { it.set(details) }[BookRows.id]
             insertAuthors(id, details.authors)
             also(id)
+            rememberSaved(key)
             SaveResult.Saved(Book(id, details))
         }
     }

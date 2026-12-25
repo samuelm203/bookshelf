@@ -309,8 +309,8 @@ function useSaveEntries(
   }
 }
 
-const saveOne = ({ details, cover, finishedOn: { text }, rating, onShelf }: Entry) =>
-  saveEntry({ bookId: onShelf?.id ?? null, details, cover, finishedOn: text || null, rating: text ? rating : null })
+const saveOne = ({ key, details, cover, finishedOn: { text }, rating, onShelf }: Entry) =>
+  saveEntry({ bookId: onShelf?.id ?? null, details, cover, finishedOn: text || null, rating: text ? rating : null }, key)
 
 function savedMessage(saved: number, withoutCover: number): string {
   if (saved === 0) return 'There was nothing new to save.'

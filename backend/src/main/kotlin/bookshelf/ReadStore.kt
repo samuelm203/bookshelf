@@ -84,12 +84,15 @@ class ReadStore(private val database: Database) {
     }
 
     /**
-     * Records a finished Read of which the start is unknown, unless the Book has one from then already: an entry may be
-     * sent again because its answer was lost. Returns whether there is such a Book.
+     * Records a finished Read of which the start is unknown, unless something with this key was saved before: an entry
+     * may be sent again because its answer was lost. Returns whether there is such a Book.
      */
-    suspend fun recordOnce(bookId: Long, finishedOn: FinishDate, rating: Int?): Boolean = database.query {
+    suspend fun recordOnce(bookId: Long, finishedOn: FinishDate, rating: Int?, key: String?): Boolean = database.query {
         if (!bookExists(bookId)) return@query false
-        if (readsOf(bookId).none { it.finishedOn == finishedOn }) insertFinishedRead(bookId, finishedOn, rating)
+        if (!isSaved(key)) {
+            insertFinishedRead(bookId, finishedOn, rating)
+            rememberSaved(key)
+        }
         true
     }
 

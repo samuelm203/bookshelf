@@ -50,7 +50,7 @@ All commands run on the server.
 
 | Task | Command |
 |---|---|
-| Change the password | `sudo /opt/bookshelf/deploy/set-password.sh` |
+| Change the password, which logs out every device | `sudo /opt/bookshelf/deploy/set-password.sh` |
 | Update now | `sudo /opt/bookshelf/deploy/update.sh` |
 | Save a copy now | `sudo /opt/bookshelf/deploy/backup.sh` |
 | Restore a copy | `sudo /opt/bookshelf/deploy/restore.sh /var/backups/bookshelf/<copy>` |
@@ -58,7 +58,7 @@ All commands run on the server.
 | See the app's log | `sudo docker logs bookshelf-app-1` |
 
 Settings are in `/etc/bookshelf.env`, readable by root only. To search Google Books as well, add the line
-`BOOKSHELF_GOOGLE_BOOKS_KEY=<key>` there and run `sudo /opt/bookshelf/deploy/set-password.sh`, which restarts the app.
+`BOOKSHELF_GOOGLE_BOOKS_KEY=<key>` there and run `sudo /opt/bookshelf/deploy/set-password.sh`, which restarts the app and logs out every device.
 
 ## filmreel on the same server
 

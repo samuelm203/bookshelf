@@ -23,7 +23,7 @@ fun Application.bookshelf(
 ) {
     monitor.subscribe(ApplicationStopped) { catalogues.close() }
     val database = openDatabase(config.database)
-    val sessions = Sessions(database, clock)
+    val sessions = Sessions(database, clock, config.passwordHash)
     val books = BookStore(database)
     val reads = ReadStore(database)
     val covers = CoverStore(database)
