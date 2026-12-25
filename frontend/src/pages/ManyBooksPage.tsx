@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ApiError, findDuplicates, saveEntry, type BookDetails, type CatalogueBook } from '@/lib/api'
-import { isSameBook, toEntry, useEntries, type Entry } from '@/lib/entries'
+import { addEntry, changeEntry, isSameBook, removeEntry, toEntry, useEntries, type Entry } from '@/lib/entries'
 import { byHand } from '@/lib/isbn'
 import { catalogueQuery, shelfQuery } from '@/lib/queries'
 
@@ -24,11 +24,11 @@ export function ManyBooksPage() {
 }
 
 function ManyBooks() {
-  const { entries, add, change, remove } = useEntries()
+  const entries = useEntries()
   const queryClient = useQueryClient()
   const [message, setMessage] = useState('')
   const list = useRef<HTMLFormElement>(null)
-  const { save, saving, problem } = useSaveEntries(change, remove, setMessage)
+  const { save, saving, problem } = useSaveEntries(setMessage)
 
   function choose(book: CatalogueBook) {
     const title = nameOf(book.details)
@@ -37,14 +37,14 @@ function ManyBooks() {
       return
     }
     const entry = toEntry(book)
-    add(entry)
+    addEntry(entry)
     setMessage(`“${title}” is on your list.`)
     pointOut(entry.key, book.details)
   }
 
   function pointOut(key: string, details: BookDetails) {
     findDuplicates(details).then(
-      ([onShelf]) => onShelf && change(key, { onShelf }),
+      ([onShelf]) => onShelf && changeEntry(key, { onShelf }),
       // Saving checks it again.
       () => {},
     )
@@ -56,24 +56,24 @@ function ManyBooks() {
       return
     }
     const entry = toEntry(byHand(isbn))
-    add(entry)
+    addEntry(entry)
     setMessage(`${isbn} is on your list.`)
     void lookUp(entry.key, isbn)
   }
 
   /** Fills in what the catalogues know. The ISBN stays that of the Owner's copy. */
   async function lookUp(key: string, isbn: string) {
-    change(key, { lookup: 'searching' })
+    changeEntry(key, { lookup: 'searching' })
     try {
       const { results, incomplete } = await queryClient.fetchQuery(catalogueQuery(isbn))
       const found = results.at(0)
-      if (!found) return change(key, { lookup: incomplete ? 'failed' : 'unknown' })
+      if (!found) return changeEntry(key, { lookup: incomplete ? 'failed' : 'unknown' })
       const details = { ...found.details, isbn }
-      change(key, { details, cover: found.cover, lookup: null })
+      changeEntry(key, { details, cover: found.cover, lookup: null })
       setMessage(`“${details.title}” is on your list.`)
       pointOut(key, details)
     } catch {
-      change(key, { lookup: 'failed' })
+      changeEntry(key, { lookup: 'failed' })
     }
   }
 
@@ -84,7 +84,7 @@ function ManyBooks() {
       const input = list.current?.elements.namedItem(finishedId(key))
       return input instanceof HTMLInputElement && input.validity.badInput
     })
-    for (const { key } of incomplete) change(key, { errors: { finishedOn: 'Enter a complete date, or leave it empty.' } })
+    for (const { key } of incomplete) changeEntry(key, { errors: { finishedOn: 'Enter a complete date, or leave it empty.' } })
     if (incomplete.length === 0) save(entries)
   }
 
@@ -115,10 +115,10 @@ function ManyBooks() {
                   key={entry.key}
                   entry={entry}
                   disabled={saving !== null}
-                  onChange={(changes) => change(entry.key, { ...changes, problem: null, errors: {} })}
+                  onChange={(changes) => changeEntry(entry.key, { ...changes, problem: null, errors: {} })}
                   onLookUp={() => entry.details.isbn && lookUp(entry.key, entry.details.isbn)}
                   onRemove={() => {
-                    remove(entry.key)
+                    removeEntry(entry.key)
                     setMessage(`“${nameOf(entry.details)}” is off your list.`)
                     list.current?.querySelector<HTMLElement>('[type=submit]')?.focus()
                   }}
@@ -262,11 +262,7 @@ function ByHand({ entry: { key, details, lookup, errors }, disabled, onChange }:
 }
 
 /** Saves entries one after another. What was saved leaves the list, and the rest stays with what went wrong. */
-function useSaveEntries(
-  change: (key: string, changes: Partial<Entry>) => void,
-  remove: (key: string) => void,
-  report: (message: string) => void,
-) {
+function useSaveEntries(report: (message: string) => void) {
   const queryClient = useQueryClient()
   const [saving, setSaving] = useState<string | null>(null)
   const mutation = useMutation({
@@ -283,11 +279,11 @@ function useSaveEntries(
             if (entry.cover && !hasCover && !entry.onShelf) withoutCover++
             if (!entry.onShelf || entry.finishedOn.text) saved++
             done++
-            remove(entry.key)
+            removeEntry(entry.key)
           } catch (error) {
             // Without a session or a connection, the others would fail as well.
             if (!(error instanceof ApiError) || error.status === 401) throw error
-            change(entry.key, whatWentWrong(error))
+            changeEntry(entry.key, whatWentWrong(error))
           }
         }
       } finally {

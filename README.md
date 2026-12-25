@@ -34,7 +34,7 @@ Open the site in Safari, tap Share and then "Add to Home Screen". Log in once in
 
 New Reading Sessions, Notes and Quotes can be recorded without a connection as well. They wait on the phone and are sent once the app is open and reaches the server. Removing the app from the home screen deletes what is still waiting. All other changes need a connection.
 
-Only the installed app keeps this copy, not an ordinary browser. Logging out deletes it, along with what is still waiting, after asking. The copy is also deleted once the app learns from the server that the session has ended; what is waiting then stays hidden until the next login.
+Only the installed app keeps this copy, not an ordinary browser. Logging out deletes it, along with what is still waiting and the list of books not saved yet, after asking. The copy is also deleted once the app learns from the server that the session has ended; what is waiting then stays hidden until the next login.
 
 ## Develop
 
@@ -81,5 +81,7 @@ cd frontend && npm run lint && npm run build
 | `PORT` | `8080` | Port to listen on |
 
 Behind a proxy, set `BOOKSHELF_CLIENT_IP_HEADER`. Otherwise all visitors share the proxy's address, and anyone's failed logins can lock you out for 15 minutes. Only name a header that the proxy always sets itself.
+
+The app tells the browser to load and run only what belongs to it, see `SecurityHeaders.kt`. Whatever the frontend loads from another address has to be allowed there. `/health` answers `ok`, or with the status 503 if the database cannot be used.
 
 Run exactly one instance, see [ADR 0001](docs/adr/0001-sqlite-on-a-single-instance.md).
