@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Cover } from '@/components/Cover'
 import { ShelfGoal } from '@/components/Goal'
@@ -15,11 +14,14 @@ export function ShelfPage() {
   const shelf = useQuery(shelfQuery)
   const quotes = useQuery(shelfQuotesQuery)
   return (
-    <Page isHome>
-      <ShelfGoal />
+    <Page isHome aside={<ShelfGoal />}>
       {shelf.data ? (
         // Quotes that came later would push the Books around.
-        !quotes.isPending && <Books books={shelf.data.books} quotes={quotes.data ?? []} />
+        !quotes.isPending && (
+          <div data-block className="surface-pale block-space">
+            <Books books={shelf.data.books} quotes={quotes.data ?? []} />
+          </div>
+        )
       ) : (
         shelf.isError && (
           <Notice title="The shelf could not be loaded">
@@ -40,18 +42,18 @@ function Books({ books, quotes }: { books: ShelfBook[]; quotes: PlacedQuote[] })
   const stretch = books.length / quotes.length
   const quoteBefore = new Map(quotes.map((quote, index) => [Math.floor((index + quote.place) * stretch), quote]))
   return (
-    <ul className="mt-[clamp(3rem,6vw,5.5rem)] grid grid-cols-2 gap-x-[clamp(1.75rem,6.5vw,7rem)] gap-y-[clamp(3rem,6vw,6rem)] min-[560px]:grid-cols-3 min-[1000px]:grid-cols-4 min-[1600px]:grid-cols-5 min-[2100px]:grid-cols-6">
+    <ul className="grid grid-cols-2 max-[11rem]:grid-cols-1 gap-x-[max(1.1rem,2.6vw)] gap-y-[max(2rem,3.4vw)] min-[560px]:grid-cols-3 min-[1000px]:grid-cols-4 min-[1600px]:grid-cols-5 min-[2100px]:grid-cols-6">
       {books.flatMap((book, index) => {
         const quote = quoteBefore.get(index)
         // The Book may have been removed since.
         const quoted = quote && books.find(({ id }) => id === quote.bookId)
         return [
           quoted && (
-            <Place key={`quote-${index}`} isQuote>
+            <li key={`quote-${index}`} className="min-w-0">
               <ShelfQuote text={quote.text} book={quoted} />
-            </Place>
+            </li>
           ),
-          <Place key={book.id}>
+          <li key={book.id} className="min-w-0">
             {/* Only the Owner is told the status, and only the Owner can open a Book. */}
             {book.status ? (
               <Link to={`/books/${book.id}`} className="group block outline-offset-8">
@@ -60,30 +62,19 @@ function Books({ books, quotes }: { books: ShelfBook[]; quotes: PlacedQuote[] })
             ) : (
               <Tile book={book} />
             )}
-          </Place>,
+          </li>,
         ]
       })}
     </ul>
   )
 }
 
-/** Where a Book or a Quote floats. */
-function Place({ isQuote = false, children }: { isQuote?: boolean; children: ReactNode }) {
-  return (
-    // Koi may pass below a Book, but behind a Quote they would make it hard to read.
-    <li data-pond={isQuote ? 'calm' : 'name'} className="min-w-0 even:translate-y-[clamp(1.25rem,3vw,2.75rem)]">
-      {children}
-    </li>
-  )
-}
-
 function Tile({ book }: { book: ShelfBook }) {
   return (
     <>
-      <Cover {...book} className="transition-transform duration-300 group-hover:-translate-y-1.5 motion-reduce:transition-none" />
-      {/* Koi swim below this as well, so it covers the water. */}
-      <div className="surface-deep mt-5 -ml-2 grid w-fit max-w-[calc(100%+0.5rem)] gap-1.5 px-2 py-1.5">
-        <h2 className="line-clamp-3 text-[clamp(1.75rem,2.4vw,2.4rem)] leading-[0.95] wrap-anywhere group-hover:underline">
+      <Cover {...book} />
+      <div className="mt-3.5 grid gap-1">
+        <h2 className="line-clamp-3 text-[max(1.05rem,min(1.5vw,1.75rem))] leading-[1.1] wrap-anywhere group-hover:underline">
           {book.title}
         </h2>
         {book.authors.length > 0 && <p className="line-clamp-2 text-sm wrap-anywhere">{book.authors.join(', ')}</p>}
@@ -96,8 +87,8 @@ function Tile({ book }: { book: ShelfBook }) {
 
 function EmptyShelf() {
   return (
-    <div data-pond="calm" className="on-water mt-20 w-max max-w-full">
-      <p className="font-heading text-5xl leading-[0.9] font-bold">The shelf is still empty</p>
+    <div>
+      <p className="lead-text">The shelf is still empty</p>
       <p className="mt-4">Books will appear here once the first one is added.</p>
     </div>
   )

@@ -76,7 +76,7 @@ export function Reads({ bookId, title }: { bookId: number; title: string }) {
   if (!reads.data) {
     return (
       reads.isError && (
-        <div role="alert" data-pond="calm" className="on-water grid justify-items-start gap-3">
+        <div role="alert" data-block className="surface-deep block-space grid justify-items-start gap-3">
           <p>The reads could not be loaded.</p>
           <Button variant="outline" onClick={() => reads.refetch()}>
             Try again
@@ -89,9 +89,9 @@ export function Reads({ bookId, title }: { bookId: number; title: string }) {
   if (list.length === 0 && !isOwner) return null
 
   return (
-    <section aria-labelledby="reads" data-pond="calm" className="surface-soft p-5 sm:p-7">
+    <section aria-labelledby="reads" data-block className="surface-deep block-space">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <h2 id="reads" ref={heading} tabIndex={-1} className="text-[clamp(2.5rem,4.4vw,4.25rem)] outline-none">
+        <h2 id="reads" ref={heading} tabIndex={-1} className="lead-text outline-none">
           Reads
         </h2>
         {isOwner && (

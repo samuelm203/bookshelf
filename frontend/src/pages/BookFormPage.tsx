@@ -36,23 +36,22 @@ function AddBook() {
 
   return (
     <>
-      <PageHeading>Add a book</PageHeading>
-      <p data-pond="calm" className="on-water mt-4 w-max max-w-full">
-        Filling the shelf?{' '}
-        <Link to="/books/new/many" className="inline-flex min-h-11 items-center underline decoration-2 underline-offset-4">
-          Add many books in a row
-        </Link>
-      </p>
-      <div className="max-w-2xl">
-        <CatalogueSearch asksFirst={isEdited} onChoose={choose} />
-        <section data-pond="calm" className="surface-pale mt-7 p-5 sm:p-7">
-          <h2 className="text-5xl">Details</h2>
-          <p className="mt-3">
-            {choice.book ? 'Check them against your copy, above all the pages.' : 'Fill them in by searching above, or by hand.'}
-          </p>
-          <BookForm key={choice.number} book={null} found={choice.book} onEdit={() => setIsEdited(true)} />
-        </section>
-      </div>
+      <PageHeading title="Add a book">
+        <p className="mt-4">
+          Filling the shelf?{' '}
+          <Link to="/books/new/many" className="inline-flex min-h-11 items-center underline decoration-2 underline-offset-4">
+            Add many books in a row
+          </Link>
+        </p>
+      </PageHeading>
+      <CatalogueSearch asksFirst={isEdited} onChoose={choose} />
+      <section data-block className="surface-pale block-space">
+        <h2 className="lead-text">Details</h2>
+        <p className="mt-3">
+          {choice.book ? 'Check them against your copy, above all the pages.' : 'Fill them in by searching above, or by hand.'}
+        </p>
+        <BookForm key={choice.number} book={null} found={choice.book} onEdit={() => setIsEdited(true)} />
+      </section>
     </>
   )
 }
@@ -64,8 +63,8 @@ export function EditBookPage() {
     <OwnerPage>
       {book.data ? (
         <>
-          <PageHeading>Edit book</PageHeading>
-          <div data-pond="calm" className="surface-pale mt-10 max-w-2xl p-5 sm:p-7">
+          <PageHeading title="Edit book" />
+          <div data-block className="surface-pale block-space">
             <BookForm key={book.data.id} book={book.data} />
           </div>
         </>
@@ -139,7 +138,7 @@ function BookForm({ book, found, onEdit }: { book: Book | null; found?: Catalogu
   })
 
   return (
-    <form ref={form} onSubmit={submit} className="not-first:mt-7">
+    <form ref={form} onSubmit={submit} className="max-w-2xl not-first:mt-7">
       <div className="grid gap-6">
         {cover && (
           <FoundCover

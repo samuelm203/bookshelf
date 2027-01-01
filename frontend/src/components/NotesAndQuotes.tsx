@@ -60,9 +60,9 @@ function Section({ kind, book, isOwner }: SectionProps) {
 
   if (!isOwner && openForms === 0) return null
   return (
-    <section aria-labelledby={kind} data-pond="calm" className="on-water max-w-prose">
+    <section aria-labelledby={kind} data-block className={`block-space min-w-0 ${kind === 'notes' ? 'surface-pale' : 'surface-soft'}`}>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 id={kind} ref={heading} tabIndex={-1} className="text-[clamp(2.5rem,4.4vw,4.25rem)] outline-none">
+        <h2 id={kind} ref={heading} tabIndex={-1} className="lead-text outline-none">
           {title}
         </h2>
         {isOwner && form !== 'open' && (
@@ -83,7 +83,7 @@ function Section({ kind, book, isOwner }: SectionProps) {
           close={() => setForm('closed')}
         />
       )}
-      <WaitingEntries entries={waiting} isOwner={isOwner} setOpenForms={setOpenForms} className="mt-6" />
+      <WaitingEntries entries={waiting} isOwner={isOwner} setOpenForms={setOpenForms} className="mt-6 max-w-prose" />
       {isOwner && texts.isError && (
         <div role="alert" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="problem">
@@ -98,7 +98,7 @@ function Section({ kind, book, isOwner }: SectionProps) {
       )}
       {isOwner && texts.data?.length === 0 && waiting.length === 0 && form !== 'open' && <p className="mt-2">{empty}</p>}
       {texts.data && texts.data.length > 0 && (
-        <ul className="mt-6 grid gap-8">
+        <ul className="mt-6 grid max-w-prose gap-8">
           {texts.data.map((text) => (
             <Item
               key={text.id}

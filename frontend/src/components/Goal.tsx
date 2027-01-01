@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { ProgressBar } from '@/components/ProgressBar'
+import { Filling } from '@/components/Filling'
 import { Button } from '@/components/ui/button'
 import { OnlineButton } from '@/components/OnlineButton'
 import { Input } from '@/components/ui/input'
@@ -17,41 +17,48 @@ export function ShelfGoal() {
   return (
     <Link
       to="/statistics"
-      data-pond="calm"
-      className="surface-soft group mt-8 block max-w-xl p-4 outline-offset-4 sm:px-5"
-      aria-label={`Yearly goal: ${goalText(goal)}`}
+      data-block
+      className="surface-soft block-space group @container relative flex flex-col justify-between gap-6 focus-visible:outline-offset-[-0.6rem]"
     >
+      <span className="sr-only">Yearly goal:</span>
       <Progress goal={goal} />
     </Link>
   )
 }
 
+/** Fills the block that it is in, which needs `relative`. */
 function Progress({ goal }: { goal: Goal }) {
+  const { year, books, finished } = goal
   return (
     <>
-      <ProgressBar percentage={Math.min(100, (goal.finished / goal.books) * 100)} />
-      <p className="mt-2 group-hover:underline">{goalText(goal)}</p>
+      <Filling share={finished / books} />
+      <p className="relative">
+        {books === 1 ? 'book' : 'books'} in {year}
+      </p>
+      <p className="relative text-[min(14cqi,5rem)] leading-none font-extrabold tracking-[-0.09em] [font-stretch:112%] group-hover:underline">
+        {finished} of {books}
+      </p>
+      <p className="relative">{standing(goal)}</p>
     </>
   )
 }
 
-/** Such as: 12 of 30 books in 2026 · 2 behind. */
-function goalText({ year, books, finished, ahead }: Goal): string {
-  const count = `${finished} of ${books} ${books === 1 ? 'book' : 'books'} in ${year}`
-  if (finished >= books) return `${count} · goal reached`
-  if (!ahead) return ahead === null ? count : `${count} · on track`
-  return `${count} · ${Math.abs(ahead)} ${ahead < 0 ? 'behind' : 'ahead'}`
+/** Such as: 2 behind. */
+function standing({ books, finished, ahead }: Goal): string | null {
+  if (finished >= books) return 'Goal reached'
+  if (!ahead) return ahead === null ? null : 'On track'
+  return `${Math.abs(ahead)} ${ahead < 0 ? 'behind' : 'ahead'}`
 }
 
 /** Shows the goal of this year and lets the Owner set, change and remove it. */
-export function GoalSection({ className }: { className: string }) {
+export function GoalSection() {
   const goals = useGoals()
   const [isEditing, setIsEditing] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   if (!goals.data) {
     return (
       goals.isError && (
-        <div role="alert" data-pond="calm" className={`on-water grid justify-items-start gap-3 ${className}`}>
+        <div role="alert" data-block className="surface-soft block-space grid justify-items-start gap-3">
           <p>The yearly goal could not be loaded.</p>
           <Button variant="outline" onClick={() => goals.refetch()}>
             Try again
@@ -64,11 +71,15 @@ export function GoalSection({ className }: { className: string }) {
   const year = goal?.year ?? Number(today().slice(0, 4))
 
   return (
-    <section data-pond="calm" className={`surface-soft p-5 sm:p-7 ${className}`}>
-      <h2 ref={heading} tabIndex={-1} className="mb-5 text-[clamp(2.5rem,4.4vw,4.25rem)] outline-none">
+    <section data-block className="surface-soft block-space @container relative">
+      <h2 ref={heading} tabIndex={-1} className="lead-text relative z-10 mb-5 outline-none">
         Goal for {year}
       </h2>
-      {goal && <Progress goal={goal} />}
+      {goal && (
+        <div className="grid gap-3">
+          <Progress goal={goal} />
+        </div>
+      )}
       {isEditing ? (
         <GoalForm
           year={year}
@@ -80,8 +91,8 @@ export function GoalSection({ className }: { className: string }) {
         />
       ) : (
         <>
-          {!goal && <p>How many books do you want to finish this year?</p>}
-          <OnlineButton className="mt-4" variant={goal ? 'outline' : 'default'} onClick={() => setIsEditing(true)}>
+          {!goal && <p className="relative">How many books do you want to finish this year?</p>}
+          <OnlineButton className="relative mt-4" variant={goal ? 'outline' : 'default'} onClick={() => setIsEditing(true)}>
             {goal ? 'Change goal' : 'Set a goal'}
           </OnlineButton>
         </>
@@ -114,7 +125,7 @@ function GoalForm({ year, goal, close }: { year: number; goal?: Goal; close: () 
   }
 
   return (
-    <form onSubmit={submit} noValidate className="mt-4 grid gap-4">
+    <form onSubmit={submit} noValidate className="relative mt-4 grid gap-4">
       <div className="grid max-w-60 gap-2">
         <Label htmlFor="goal">Books to finish</Label>
         <Input

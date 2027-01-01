@@ -73,7 +73,7 @@ export function TextForm({ kind, bookId, text, save, setOpenForms, close }: Text
       ref={form}
       onSubmit={submit}
       aria-label={text ? `Edit ${one}` : `Add ${one}`}
-      className="surface-pale mt-4 grid gap-4 p-5 [text-shadow:none]"
+      className="mt-4 grid gap-4 border-3 p-4 sm:p-5"
     >
       <Field id={`${id}-text`} label={kind === 'quotes' ? 'Quote' : 'Note'} error={fieldErrors.text}>
         <Textarea required autoFocus className="max-h-[60svh] min-h-28" {...field('text')} />

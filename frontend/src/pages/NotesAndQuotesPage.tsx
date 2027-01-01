@@ -40,16 +40,16 @@ function Texts({ texts }: { texts: TextOfBook[] }) {
   const quotes = texts.filter(({ kind }) => kind === 'quotes')
   return (
     <>
-      <PageHeading>Notes & quotes</PageHeading>
+      <PageHeading title="Notes & quotes" />
       {texts.length === 0 ? (
-        <div data-pond="calm" className="on-water mt-12 w-max max-w-full">
+        <div data-block className="surface-pale block-space">
           <p>Nothing yet. Notes and quotes are added on the page of their book.</p>
         </div>
       ) : (
         <>
           {quotes.length > 0 && <RandomQuote quotes={quotes} />}
-          <section aria-label="All notes and quotes" data-pond="calm" className="on-water mt-16 max-w-prose">
-            <ul className="grid gap-12">
+          <section aria-label="All notes and quotes" data-block className="surface-pale block-space">
+            <ul className="grid max-w-prose gap-12">
               {texts.map((text) => (
                 <Item key={`${text.kind}-${text.id}`} text={text} />
               ))}
@@ -71,16 +71,16 @@ function RandomQuote({ quotes }: { quotes: TextOfBook[] }) {
   return (
     <section
       aria-label="A quote at random"
-      data-pond="calm"
-      className="on-water mt-12 grid max-w-4xl justify-items-start gap-6 border-b-3 pb-12"
+      data-block
+      className="surface-soft block-space grid justify-items-start gap-6"
     >
-      <figure aria-live="polite" className="grid max-w-full justify-items-start gap-4">
+      <figure aria-live="polite" className="grid max-w-4xl justify-items-start gap-4">
         {/* The key closes a long Quote again when the next one comes. */}
         <LongText
           key={quote.id}
           text={quote.text}
           isQuote
-          className="font-heading text-[clamp(2rem,4vw,3.5rem)] leading-none font-bold"
+          className="lead-text"
         />
         <figcaption className="wrap-anywhere">
           <BookLink text={quote} />

@@ -89,8 +89,8 @@ export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false, onSca
   }
 
   return (
-    <section aria-label="Search the catalogues" data-pond="calm" className="surface-soft mt-10 p-5 sm:p-7">
-      <form role="search" onSubmit={submit} className="grid grid-cols-1 gap-2">
+    <section aria-label="Search the catalogues" data-block className="surface-soft block-space">
+      <form role="search" onSubmit={submit} className="grid max-w-2xl grid-cols-1 gap-2">
         <Label htmlFor="catalogue-search">Title, author or ISBN</Label>
         <div className="flex flex-wrap gap-2">
           <Input
@@ -138,7 +138,7 @@ export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false, onSca
         {!search.isFetching && search.error && <p className="problem">{searchErrorMessage(search.error)}</p>}
       </div>
       {!search.isFetching && search.data && search.data.results.length > 0 && (
-        <ul ref={list} className="mt-2 divide-y-2 divide-current/35">
+        <ul ref={list} className="mt-2 max-w-2xl divide-y-2 divide-current/35">
           {search.data.results.slice(0, shown).map((book, index) => (
             <li key={index}>
               <Result book={book} onChoose={(result) => choose(book, result)} />
@@ -232,7 +232,7 @@ function Result({ book: { details, cover }, onChoose }: { book: CatalogueBook; o
     <button type="button" onClick={(event) => onChoose(event.currentTarget)} className="group flex w-full gap-4 py-3 text-left">
       <Thumbnail key={cover} cover={cover} />
       <span className="min-w-0 wrap-anywhere">
-        <span className="font-heading block text-2xl leading-none font-bold group-hover:underline">{details.title}</span>
+        <span className="strong-text block text-lg leading-tight group-hover:underline">{details.title}</span>
         {details.authors.length > 0 && <span className="block text-sm">{details.authors.join(', ')}</span>}
         {facts.length > 0 && <span className="block text-sm">{facts.join(' · ')}</span>}
       </span>

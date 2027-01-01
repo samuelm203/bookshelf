@@ -10,16 +10,16 @@ export function WaitingPage() {
   const isOwner = useIsOwner()
   return (
     <OwnerPage>
-      <PageHeading>Waiting</PageHeading>
-      <section aria-label="Waiting entries" data-pond="calm" className="on-water mt-10 max-w-prose">
+      <PageHeading title="Waiting" />
+      <section aria-label="Waiting entries" data-block className="surface-pale block-space">
         {isOwner && (
-          <p>
+          <p className="max-w-prose">
             {waiting.length === 0
               ? 'Nothing is waiting. Everything is saved.'
               : 'Recorded on this device. The app sends it as soon as it is open and has a connection.'}
           </p>
         )}
-        <WaitingEntries entries={waiting} isOwner={isOwner} withBook className="mt-10" />
+        <WaitingEntries entries={waiting} isOwner={isOwner} withBook className="mt-10 max-w-prose" />
       </section>
     </OwnerPage>
   )

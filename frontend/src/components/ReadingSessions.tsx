@@ -91,7 +91,7 @@ export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }
     <div className="mt-4 grid gap-3">
       {latest && (
         <p>
-          <span className="font-heading mr-2 text-3xl leading-none font-bold">{capitalised(positionText(latest))}</span>{' '}
+          <span className="lead-text mr-2">{capitalised(positionText(latest))}</span>{' '}
           <span className="text-sm">
             as of <time dateTime={latest.date}>{formatDate(latest.date)}</time>
           </span>

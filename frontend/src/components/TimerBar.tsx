@@ -63,7 +63,8 @@ function Bar({ timer, learnedAt, onStop }: { timer: Timer; learnedAt: number; on
   return (
     <section
       aria-label="Running timer"
-      className="surface-soft sticky bottom-0 z-40 flex items-center gap-x-4 border-t-3 px-[max(1rem,3vw)] pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      data-timer
+      className="surface-vivid sticky bottom-0 z-40 flex items-center gap-x-4 px-[max(1.1rem,2.6vw)] pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     >
       <Link
         to={`/books/${timer.bookId}`}
@@ -71,7 +72,7 @@ function Bar({ timer, learnedAt, onStop }: { timer: Timer; learnedAt: number; on
       >
         <span className="truncate">{timer.title}</span>
       </Link>
-      <span role="timer" className="font-heading text-3xl leading-none font-bold tabular-nums">
+      <span role="timer" className="strong-text text-xl leading-none tabular-nums">
         {formatClock(elapsedSeconds(timer, learnedAt))}
       </span>
       <OnlineButton size="sm" onClick={onStop}>

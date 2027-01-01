@@ -1,16 +1,16 @@
 import { LongText } from '@/components/LongText'
 import type { ShelfBook } from '@/lib/api'
 
-/** A public Quote between the Books on the shelf. It takes at least the room of a cover and stands in the middle of it. */
+/** A public Quote between the Books on the shelf. It stands in the middle of its place. */
 export function ShelfQuote({ text, book }: { text: string; book: ShelfBook }) {
   return (
-    <figure className="on-water flex aspect-2/3 flex-col items-start justify-center gap-4">
+    <figure className="flex h-full flex-col items-start justify-center gap-4">
       <QuotationMark />
       <LongText
         text={text}
         isQuote
         hasMarks={false}
-        className="text-[clamp(1.125rem,1.6vw,1.5rem)] leading-[1.4] normal-case"
+        className="strong-text text-[max(1.1rem,min(1.6vw,2rem))] leading-[1.12] normal-case"
       />
       <figcaption className="text-sm wrap-anywhere">
         <cite className="not-italic">{book.title}</cite>
@@ -24,11 +24,10 @@ function QuotationMark() {
   return (
     <svg
       aria-hidden
-      viewBox="0 0 9 6"
-      shapeRendering="crispEdges"
-      className="text-vivid w-[clamp(2.5rem,4vw,3.75rem)] shrink-0 fill-current"
+      viewBox="0 0 19 14"
+      className="w-[clamp(2rem,3vw,3rem)] shrink-0 fill-current"
     >
-      <path d="M2 0h2v1h-1v1h1v4h-4v-4h1v-1h1zM7 0h2v1h-1v1h1v4h-4v-4h1v-1h1z" />
+      <path d="M3.5 0H8L6.5 6H8v8H0V6.5zM14.5 0H19l-1.5 6H19v8h-8V6.5z" />
     </svg>
   )
 }

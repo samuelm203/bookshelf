@@ -59,21 +59,29 @@ function Figures({
   const most = Math.max(...years.map(({ books }) => books))
   return (
     <>
-      <PageHeading>Statistics</PageHeading>
-      <dl className="mt-12 flex flex-wrap gap-x-[clamp(2.5rem,8vw,8rem)] gap-y-10">
-        <Figure label="Current streak" value={days(currentStreak)} />
-        <Figure label="Longest streak" value={days(longestStreak)} />
-        <Figure label="Pages per reading day" value={pace === null ? '–' : String(pace)} />
-        <Figure label="Pages per hour" value={pagesPerHour === null ? '–' : String(pagesPerHour)} />
+      <PageHeading title="Statistics" />
+      <dl className="grid min-[20rem]:grid-cols-2 lg:grid-cols-4">
+        <Figure className="surface-vivid" label="Current streak" value={days(currentStreak)} />
+        <Figure className="surface-pale" label="Longest streak" value={days(longestStreak)} />
+        <Figure
+          className="surface-pale lg:surface-vivid"
+          label="Pages per reading day"
+          value={pace === null ? '–' : String(pace)}
+        />
+        <Figure
+          className="surface-vivid lg:surface-pale"
+          label="Pages per hour"
+          value={pagesPerHour === null ? '–' : String(pagesPerHour)}
+        />
       </dl>
-      <GoalSection className="mt-14 max-w-4xl" />
-      <section data-pond="calm" className="surface-pale mt-7 max-w-4xl p-5 sm:p-7">
-        <h2 className="text-[clamp(2.5rem,4.4vw,4.25rem)]">By year</h2>
+      <GoalSection />
+      <section data-block className="surface-pale block-space">
+        <h2 className="lead-text">By year</h2>
         {years.length === 0 ? (
           <p className="mt-4">Nothing yet. Finish a book or log some reading.</p>
         ) : (
           // Large text can make it wider than the page.
-          <div className="mt-5 overflow-x-auto">
+          <div className="mt-5 max-w-4xl overflow-x-auto">
             <table className="w-full text-left">
               <thead className="text-sm">
                 <tr>
@@ -93,16 +101,16 @@ function Figures({
                   )}
                 </tr>
               </thead>
-              <tbody className="font-heading text-[1.7rem] leading-none tabular-nums">
+              <tbody className="strong-text text-xl leading-none tabular-nums">
                 {years.map(({ year, books, pages, minutes }) => (
                   <tr key={year}>
-                    <th scope="row" className="py-1.5 pr-4 font-semibold">
+                    <th scope="row" className="py-1.5 pr-4 font-[inherit]">
                       {year}
                     </th>
                     <td className="w-full py-1.5">
                       <div className="bg-vivid h-7" style={{ width: `${(books / Math.max(most, 1)) * 100}%` }} />
                     </td>
-                    <td className="py-1.5 pl-3 font-semibold whitespace-nowrap">
+                    <td className="py-1.5 pl-3 whitespace-nowrap">
                       {books}
                       {goalOf(year) && (
                         <>
@@ -112,15 +120,15 @@ function Figures({
                         </>
                       )}
                     </td>
-                    <td className="py-1.5 pl-4 text-right font-semibold">{pages}</td>
-                    {hasTimes && <td className="py-1.5 pl-4 text-right font-semibold whitespace-nowrap">{formatHours(minutes)}</td>}
+                    <td className="py-1.5 pl-4 text-right">{pages}</td>
+                    {hasTimes && <td className="py-1.5 pl-4 text-right whitespace-nowrap">{formatHours(minutes)}</td>}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-        <p className="mt-5 text-sm">
+        <p className="mt-5 max-w-4xl text-sm">
           {goals.length > 0 && 'The number after the slash is the goal of that year. '}
           Books without a page count are left out of pages and pace. Time and pages per hour come from reading sessions with a
           duration.
@@ -130,11 +138,11 @@ function Figures({
   )
 }
 
-function Figure({ label, value }: { label: string; value: string }) {
+function Figure({ label, value, className }: { label: string; value: string; className: string }) {
   return (
-    <div data-pond="calm" className="on-water flex flex-col-reverse justify-end gap-3">
+    <div data-block className={`block-space @container flex flex-col-reverse justify-end gap-3 ${className}`}>
       <dt>{label}</dt>
-      <dd className="font-heading text-[clamp(3.5rem,6vw,6rem)] leading-[0.8] font-bold">{value}</dd>
+      <dd className="text-[min(17cqi,4.5rem)] leading-none font-extrabold tracking-[-0.09em] [font-stretch:112%]">{value}</dd>
     </div>
   )
 }

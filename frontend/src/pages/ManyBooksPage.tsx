@@ -102,10 +102,10 @@ function ManyBooks() {
 
   return (
     <>
-      <PageHeading>Add many books</PageHeading>
-      <div className="max-w-3xl">
-        <CatalogueSearch asksFirst={false} isRepeated onChoose={choose} onScan={collect} />
-        <div ref={outcome} tabIndex={-1} data-pond="calm" className="on-water mt-7 w-max max-w-full outline-none">
+      <PageHeading title="Add many books" />
+      <CatalogueSearch asksFirst={false} isRepeated onChoose={choose} onScan={collect} />
+      <div data-block className="surface-pale block-space">
+        <div ref={outcome} tabIndex={-1} className="outline-none">
           <p role="status" className="wrap-anywhere">
             {message || (isEmpty && 'Scan or search for books, and they are collected here until you save them.')}
           </p>
@@ -118,8 +118,8 @@ function ManyBooks() {
           )}
         </div>
         {!isEmpty && (
-          <form ref={list} onSubmit={submit} noValidate data-pond="calm" className="surface-pale mt-7 p-5 sm:p-7">
-            <h2 className="text-5xl">Your list</h2>
+          <form ref={list} onSubmit={submit} noValidate className="mt-7 max-w-3xl">
+            <h2 className="lead-text">Your list</h2>
             <p className="mt-3">Books without a date or year become want to read.</p>
             <ul className="mt-4 divide-y-2 divide-current/35">
               {entries.map((entry) => (
@@ -174,7 +174,7 @@ function EntryRow({ entry, disabled, onChange, onLookUp, onRemove }: EntryRowPro
       <Thumbnail key={cover} cover={cover} />
       <div className="grid min-w-0 flex-1 gap-3">
         <div className="wrap-anywhere">
-          <h3 className="text-3xl">{nameOf(details)}</h3>
+          <h3 className="text-lg">{nameOf(details)}</h3>
           {!lookup && details.authors.length > 0 && <p className="text-sm">{details.authors.join(', ')}</p>}
           {lookup === 'searching' && <p className="text-sm">Looking it up…</p>}
         </div>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { Back } from '@/components/Back'
 import { Cover } from '@/components/Cover'
 import { NotesAndQuotes, NotesAndQuotesLoss } from '@/components/NotesAndQuotes'
 import { RemoveCoverButton } from '@/components/RemoveCoverButton'
@@ -86,27 +87,33 @@ function BookView({ book }: { book: Book }) {
   ]
   const known = details.filter(([, value]) => value !== null)
 
+  // Its size depends on the longest word, which has to fit.
+  const longestWord = Math.max(...book.title.split(/[\s-]+/).map((word) => word.length))
+
   return (
     <article>
-      <div className="mt-8 grid grid-cols-1 items-end gap-x-[clamp(1.5rem,5vw,5rem)] gap-y-8 sm:grid-cols-[minmax(8rem,17.5rem)_1fr]">
-        <div data-pond="name" className="w-40 sm:w-full">
-          <Cover key={book.id} {...book} />
+      <div className="grid min-[20rem]:grid-cols-[42fr_58fr] sm:grid-cols-[34fr_42fr_24fr]">
+        <div data-block className="surface-deep block-space flex flex-col justify-center sm:row-span-2">
+          <Cover key={book.id} {...book} className="max-w-[28rem]" />
         </div>
-        <div data-pond="calm" className="on-water min-w-0">
-          <h1
-            ref={heading}
-            tabIndex={-1}
-            className="text-[clamp(3rem,15vw,4.5rem)] leading-[0.84] text-balance wrap-anywhere outline-none sm:text-[clamp(3.5rem,8.4vw,8rem)]"
-          >
-            {book.title}
-          </h1>
-          {book.authors.length > 0 && <p className="mt-5 text-lg wrap-anywhere">{book.authors.join(', ')}</p>}
-          <div className="mt-3 grid gap-2">
+        <div data-block className="surface-soft block-space flex min-w-0 flex-col justify-between gap-6 sm:col-span-2">
+          <div className="@container">
+            <h1
+              ref={heading}
+              tabIndex={-1}
+              style={{ fontSize: `clamp(1.25rem, ${140 / Math.max(longestWord, 8)}cqi, 4.5rem)` }}
+              className="leading-none font-extrabold tracking-[-0.09em] text-balance wrap-anywhere outline-none [font-stretch:112%]"
+            >
+              {book.title}
+            </h1>
+          </div>
+          <div className="grid gap-2">
+            {book.authors.length > 0 && <p className="strong-text text-lg leading-tight wrap-anywhere">{book.authors.join(', ')}</p>}
             <StatusLabel status={book.status} />
             {book.rating && <Stars rating={book.rating} />}
           </div>
           {isOwner && (
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-2.5">
               {isOffline ? (
                 <Button disabled>Edit</Button>
               ) : (
@@ -120,29 +127,27 @@ function BookView({ book }: { book: Book }) {
           )}
           {/* The form for adding the Book says so when it opens this page. */}
           {isOwner && !book.hasCover && state?.coverFailed && (
-            <p role="alert" className="mt-5">
-              The book was added, but its cover could not be fetched.
-            </p>
+            <p role="alert">The book was added, but its cover could not be fetched.</p>
           )}
         </div>
-      </div>
-      <div className="mt-14 grid items-start gap-x-[clamp(1.75rem,8vw,8rem)] gap-y-10 lg:grid-cols-2">
-        <div className="min-w-0 lg:col-span-2">
-          <Reads key={book.id} bookId={book.id} title={book.title} />
-        </div>
         {known.length > 0 && (
-          <section data-pond="calm" className="surface-pale p-5 sm:p-7 lg:col-span-2 lg:max-w-1/2">
-            <h2 className="text-[clamp(2.5rem,4.4vw,4.25rem)]">Details</h2>
-            <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5">
+          <section aria-label="Details" data-block className="surface-pale block-space min-w-0">
+            <dl className="grid content-start gap-3.5 text-sm">
               {known.map(([name, value]) => (
-                <div key={name} className="contents">
+                <div key={name}>
                   <dt>{name}</dt>
-                  <dd className="wrap-anywhere">{value}</dd>
+                  <dd className="font-bold wrap-anywhere">{value}</dd>
                 </div>
               ))}
             </dl>
           </section>
         )}
+        <div className={`grid ${known.length > 0 ? '' : 'min-[20rem]:col-span-2'}`}>
+          <Back label="Back to the shelf" />
+        </div>
+      </div>
+      <Reads key={book.id} bookId={book.id} title={book.title} />
+      <div className="grid lg:grid-cols-2">
         <NotesAndQuotes book={book} />
       </div>
     </article>
