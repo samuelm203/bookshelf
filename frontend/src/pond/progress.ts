@@ -48,11 +48,16 @@ export function startProgress(canvas: HTMLCanvasElement, share: number): () => v
     context.globalAlpha = 1
   }
 
+  // The page can be long, and a koi that nobody sees need not swim.
+  let isSeen = false
+  const sight = new IntersectionObserver((entries) => {
+    isSeen = entries.at(-1)!.isIntersecting
+  })
   const stillness = matchMedia('(prefers-reduced-motion: reduce)')
   let last = 0
   let frame = requestAnimationFrame(function tick(now) {
     frame = requestAnimationFrame(tick)
-    if (stillness.matches || now - last < FRAME_TIME) return
+    if (!isSeen || stillness.matches || now - last < FRAME_TIME) return
     last = now
     draw(now / 1000)
   })
@@ -68,10 +73,12 @@ export function startProgress(canvas: HTMLCanvasElement, share: number): () => v
   })
   readColours()
   sizes.observe(canvas)
+  sight.observe(canvas)
 
   return () => {
     cancelAnimationFrame(frame)
     sizes.disconnect()
+    sight.disconnect()
     forgetColours()
   }
 }
