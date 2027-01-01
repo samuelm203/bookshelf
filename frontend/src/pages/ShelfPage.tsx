@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { Cover } from '@/components/Cover'
 import { ShelfGoal } from '@/components/Goal'
-import { Notice, Page } from '@/components/Page'
+import { Loading, Notice, Page } from '@/components/Page'
 import { Stars } from '@/components/Rating'
 import { ShelfQuote } from '@/components/ShelfQuote'
 import { StatusLabel } from '@/components/StatusLabel'
@@ -15,19 +15,17 @@ export function ShelfPage() {
   const quotes = useQuery(shelfQuotesQuery)
   return (
     <Page isHome aside={<ShelfGoal />}>
-      {shelf.data ? (
-        // Quotes that came later would push the Books around.
-        !quotes.isPending && (
-          <div data-block className="surface-pale block-space">
-            <Books books={shelf.data.books} quotes={quotes.data ?? []} />
-          </div>
-        )
+      {shelf.isError && !shelf.data ? (
+        <Notice title="The shelf could not be loaded">
+          <Button onClick={() => shelf.refetch()}>Try again</Button>
+        </Notice>
+      ) : shelf.data && !quotes.isPending ? (
+        <div data-block className="surface-pale block-space">
+          <Books books={shelf.data.books} quotes={quotes.data ?? []} />
+        </div>
       ) : (
-        shelf.isError && (
-          <Notice title="The shelf could not be loaded">
-            <Button onClick={() => shelf.refetch()}>Try again</Button>
-          </Notice>
-        )
+        // Quotes that came later would push the Books around.
+        <Loading />
       )}
     </Page>
   )

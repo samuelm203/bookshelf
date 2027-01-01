@@ -4,6 +4,7 @@ import { cn } from 'cn'
 import { Link, NavLink } from 'react-router'
 import { BackToProjects } from '@/components/BackToProjects'
 import { NameWord } from '@/components/NameWord'
+import { OwnerName } from '@/components/OwnerName'
 import { SchemePicker } from '@/components/SchemePicker'
 import {
   AlertDialog,
@@ -20,7 +21,7 @@ import { useIsOffline } from '@/lib/connection'
 import { discardEntries, useEntries } from '@/lib/entries'
 import { focusHeading, useHeading } from '@/lib/heading'
 import { announceLogout } from '@/lib/logout'
-import { shelfQuery, useIsOwner } from '@/lib/queries'
+import { shelfQuery, shelfQuotesQuery, useIsOwner } from '@/lib/queries'
 import { discardAllWaiting, useWaiting } from '@/lib/waiting'
 
 /** Frame around the pages: blocks of colour without gaps, and the footer. The shelf has the name at its side. */
@@ -53,7 +54,9 @@ function Home({ aside, children }: { aside: ReactNode; children: ReactNode }) {
           <div className="grid grid-cols-1 md:auto-cols-fr md:grid-flow-col md:grid-cols-none">
             <div data-block className="surface-soft block-space flex flex-col justify-between gap-6">
               <div className="grid gap-1">
-                <p className="lead-text text-balance">The books on my shelf, in alphabetical order.</p>
+                <p className="lead-text text-balance">
+                  The books on <OwnerName />'s shelf, in alphabetical order.
+                </p>
                 <OfflineNote />
               </div>
               {isOwner && <Navigation />}
@@ -151,8 +154,10 @@ const entries = (count: number) => (count === 1 ? '1 entry' : `${count} entries`
 /** The Books being read, if there are any. */
 function ReadingNow() {
   const shelf = useQuery(shelfQuery).data
+  const quotes = useQuery(shelfQuotesQuery)
   const books = shelf?.books.filter(({ id }) => shelf.reading.includes(id)) ?? []
-  if (books.length === 0) return null
+  // Comes together with the Books, which wait for the Quotes. Alone it would push them down.
+  if (books.length === 0 || quotes.isPending) return null
   return (
     <section data-block className="surface-vivid block-space @container flex min-w-0 flex-col justify-between gap-6">
       <h2 className="text-[0.9375rem] font-[380] tracking-normal [font-stretch:87%]">Reading now</h2>
@@ -218,6 +223,9 @@ export function PageHeading({ title, children }: { title: string; children?: Rea
     </div>
   )
 }
+
+/** Keeps the room of what is still loading, so the footer does not jump down once it is there. */
+export const Loading = () => <div data-block aria-hidden className="surface-pale min-h-svh" />
 
 /** Message in place of the content, such as an error. */
 export function Notice({ title, children }: { title: string; children?: ReactNode }) {
