@@ -7,7 +7,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 /** Too large to keep on the device for what needs a connection anyway: scanning barcodes, and previews of links. */
-const notOffline = /barcodes|zxing|share\.png|sw\.js/
+const notOffline = /barcodes|zxing|share\.png|robots\.txt|sw\.js/
 
 /** Writes the service worker with the list of files that the app needs to start without a connection. */
 function serviceWorker(): Plugin {
