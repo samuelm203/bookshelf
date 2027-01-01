@@ -1,5 +1,6 @@
-import { Fragment, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { cn } from 'cn'
 import { Link, NavLink } from 'react-router'
 import { BackToProjects } from '@/components/BackToProjects'
 import { NameWord } from '@/components/NameWord'
@@ -27,7 +28,6 @@ export function Page({ isHome = false, aside, children }: { isHome?: boolean; as
   return (
     <div data-page className="flex min-h-svh flex-col">
       {isHome ? <Home aside={aside}>{children}</Home> : <Subpage>{children}</Subpage>}
-      <Footer isHome={isHome} />
     </div>
   )
 }
@@ -36,32 +36,36 @@ function Home({ aside, children }: { aside: ReactNode; children: ReactNode }) {
   const isOwner = useIsOwner()
   const heading = useHeading()
   return (
-    <main className="grid flex-1 grid-cols-1 grid-rows-[auto_1fr] min-[900px]:grid-cols-[19vw_minmax(0,1fr)] min-[900px]:grid-rows-1">
-      <div data-block className="surface-deep">
-        <h1
-          ref={heading}
-          tabIndex={-1}
-          className="h-[min(34vw,45svh)] p-[max(1.1rem,2vw)] outline-none min-[900px]:sticky min-[900px]:top-0 min-[900px]:h-[calc(100dvh-var(--timer-height,0rem))]"
-        >
-          <span className="sr-only">bookshelf</span>
-          <NameWord />
-        </h1>
-      </div>
-      <div className="flex min-w-0 flex-col *:last:grow">
-        <div className="grid grid-cols-1 md:auto-cols-fr md:grid-flow-col md:grid-cols-none">
-          <div data-block className="surface-soft block-space flex flex-col justify-between gap-6 min-[900px]:min-h-[15vw]">
-            <div className="grid gap-1">
-              <p className="lead-text text-balance">The books on my shelf, in alphabetical order.</p>
-              <ReadingNow />
-              <OfflineNote />
-            </div>
-            {isOwner && <Navigation />}
-          </div>
-          {aside}
+    <div className="grid flex-1 grid-cols-1 grid-rows-[auto_1fr_auto] min-[900px]:grid-cols-[19vw_minmax(0,1fr)] min-[900px]:grid-rows-[1fr_auto]">
+      {/* Its blocks are in the same grid as the footer, so the name goes down to the end of the page. */}
+      <main className="contents">
+        <div data-block className="surface-deep min-[900px]:row-span-2">
+          <h1
+            ref={heading}
+            tabIndex={-1}
+            className="h-[min(34vw,45svh)] p-[max(1.1rem,2vw)] outline-none min-[900px]:sticky min-[900px]:top-0 min-[900px]:h-[calc(100dvh-var(--timer-height,0rem))]"
+          >
+            <span className="sr-only">bookshelf</span>
+            <NameWord />
+          </h1>
         </div>
-        {children}
-      </div>
-    </main>
+        <div className="flex min-w-0 flex-col *:last:grow">
+          <div className="grid grid-cols-1 md:auto-cols-fr md:grid-flow-col md:grid-cols-none">
+            <div data-block className="surface-soft block-space flex flex-col justify-between gap-6">
+              <div className="grid gap-1">
+                <p className="lead-text text-balance">The books on my shelf, in alphabetical order.</p>
+                <OfflineNote />
+              </div>
+              {isOwner && <Navigation />}
+            </div>
+            <ReadingNow />
+            {aside}
+          </div>
+          {children}
+        </div>
+      </main>
+      <HomeFooter />
+    </div>
   )
 }
 
@@ -77,20 +81,40 @@ function Subpage({ children }: { children: ReactNode }) {
         <OfflineNote />
       </header>
       <main className="flex flex-1 flex-col *:last:grow">{children}</main>
+      <Footer />
     </>
   )
 }
 
-function Footer({ isHome }: { isHome: boolean }) {
+/** Beside the name: the schemes, and the way back for whoever came from samuelming.ch. */
+function HomeFooter() {
+  const isOwner = useIsOwner()
+  return (
+    <footer className="grid grid-cols-1 md:auto-cols-fr md:grid-flow-col md:grid-cols-none">
+      {/* Beside the way back the schemes stand in two rows, to fill the height of its word. */}
+      <div
+        data-block
+        className="surface-soft flex flex-wrap items-end justify-between gap-x-8 gap-y-1 px-[max(1.1rem,2.6vw)] py-[max(1.1rem,1.6vw)] md:[&:not(:last-child)>[role=group]]:grid md:[&:not(:last-child)>[role=group]]:grid-cols-[auto_auto] md:[&:not(:last-child)>[role=group]]:content-between md:[&:not(:last-child)>[role=group]]:self-stretch"
+      >
+        <SchemePicker className="lead-text" />
+        <div className="flex flex-wrap items-center gap-x-6">
+          {isOwner && <LogoutButton />}
+        </div>
+      </div>
+      <BackToProjects asBlock />
+    </footer>
+  )
+}
+
+function Footer() {
   const isOwner = useIsOwner()
   return (
     <footer
       data-block
       className="surface-deep flex flex-wrap items-center justify-between gap-x-8 gap-y-1 px-[max(1.1rem,2.6vw)] py-4"
     >
-      <SchemePicker />
+      <SchemePicker className="link-text" />
       <div className="flex flex-wrap items-center gap-x-6">
-        {isHome && <BackToProjects />}
         {isOwner && <LogoutButton />}
       </div>
     </footer>
@@ -124,28 +148,37 @@ function OfflineNote() {
 
 const entries = (count: number) => (count === 1 ? '1 entry' : `${count} entries`)
 
-/** Names the Books being read, if there are any. */
+/** The Books being read, if there are any. */
 function ReadingNow() {
   const shelf = useQuery(shelfQuery).data
   const books = shelf?.books.filter(({ id }) => shelf.reading.includes(id)) ?? []
   if (books.length === 0) return null
   return (
-    <p className="lead-text wrap-anywhere">
-      Reading now:{' '}
-      {books.map((book, index) => (
-        <Fragment key={book.id}>
-          {index > 0 && ', '}
-          {/* Only the Owner is told the status, and only the Owner can open a Book. */}
-          {book.status ? (
-            <Link to={`/books/${book.id}`} className="underline decoration-2 underline-offset-4 hover:decoration-4">
-              {book.title}
-            </Link>
-          ) : (
-            book.title
-          )}
-        </Fragment>
-      ))}
-    </p>
+    <section data-block className="surface-vivid block-space @container flex min-w-0 flex-col justify-between gap-6">
+      <h2 className="text-[0.9375rem] font-[380] tracking-normal [font-stretch:87%]">Reading now</h2>
+      <ul className="grid gap-4">
+        {books.map((book) => (
+          <li key={book.id}>
+            <p
+              className={cn(
+                'strong-text leading-none wrap-anywhere',
+                books.length === 1 ? 'text-[clamp(1.75rem,11cqi,4rem)]' : 'text-[clamp(1.25rem,7cqi,2.25rem)]',
+              )}
+            >
+              {/* Only the Owner is told the status, and only the Owner can open a Book. */}
+              {book.status ? (
+                <Link to={`/books/${book.id}`} className="hover:underline">
+                  {book.title}
+                </Link>
+              ) : (
+                book.title
+              )}
+            </p>
+            {book.authors.length > 0 && <p className="mt-1.5 wrap-anywhere">{book.authors.join(', ')}</p>}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

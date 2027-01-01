@@ -7,6 +7,8 @@ replaced its pond with big type on blocks of colour, so the maintainer wanted Bo
 - **The name stands on its side** next to the shelf, like the spine of a book, and above it on phones. It is set as the
   block of Bookshelf on samuelming.ch, so a visitor from there recognises it.
 - **Every page is made of blocks without gaps**, in the four tones of the scheme. The last one grows to fill the screen.
+- **The shelf starts and ends with a block in the accent tone**: what is being read now, and BACK for who came from
+  samuelming.ch. Each block is as high as what is in it needs.
 - **There is one font, Martian Mono**, in big and small and nothing in between. Text is lowercase, except quotes and what
   is typed into a field.
 - **The Yearly Goal is a block that fills itself.**
