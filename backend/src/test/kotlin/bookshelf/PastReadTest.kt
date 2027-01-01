@@ -48,6 +48,18 @@ class PastReadTest {
     }
 
     @Test
+    fun `a finish that is no date says what is missing`() = bookshelfTest {
+        val book = client.addBook("Dune")
+        val session = client.session()
+        suspend fun problem(body: String) = client.send(session, HttpMethod.Post, "books/$book/past-reads", body)
+            .json().getValue("errors").jsonObject.getValue("finishedOn").jsonPrimitive.content
+
+        assertEquals("Enter a date, or only a year.", problem("{}"))
+        assertEquals("Enter a year with four digits.", problem("""{"finishedOn":"19"}"""))
+        assertEquals("Enter a valid date.", problem("""{"finishedOn":"2019-02-30"}"""))
+    }
+
+    @Test
     fun `a past Read may have a start date`() = bookshelfTest {
         val book = client.addBook("Dune")
         val id = client.send(
