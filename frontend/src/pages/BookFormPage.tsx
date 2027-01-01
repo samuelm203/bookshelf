@@ -209,13 +209,13 @@ function BookForm({ book, found, onEdit }: { book: Book | null; found?: Catalogu
             </p>
           )
         )}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {duplicates.length > 0 ? (
             <Button key="anyway" type="button" onClick={() => mutation.mutate(true)}>
               {book ? 'Save anyway' : 'Add anyway'}
             </Button>
           ) : (
-            <Button key="save" type="submit" disabled={mutation.isPending}>
+            <Button key="save" type="submit" busy={mutation.isPending}>
               {book ? 'Save changes' : 'Add book'}
             </Button>
           )}

@@ -145,7 +145,7 @@ export function ReadingSessions({ bookId, read }: { bookId: number; read: Read }
                     {session.minutes !== null && ` · ${formatMinutes(session.minutes)}`}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <OnlineButton
                     size="sm"
                     variant="outline"
@@ -248,7 +248,7 @@ function DeleteSession({ bookId, readId, session, onRemoved }: DeleteProps) {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep session</AlertDialogCancel>
-          <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+          <Button busy={mutation.isPending} onClick={() => mutation.mutate()}>
             Delete session
           </Button>
         </AlertDialogFooter>

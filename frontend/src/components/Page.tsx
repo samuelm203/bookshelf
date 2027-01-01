@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, NavLink } from 'react-router'
 import { BackToProjects } from '@/components/BackToProjects'
@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { ApiError, logout } from '@/lib/api'
 import { useIsOffline } from '@/lib/connection'
 import { discardEntries, useEntries } from '@/lib/entries'
+import { focusHeading, useHeading } from '@/lib/heading'
 import { announceLogout } from '@/lib/logout'
 import { shelfQuery, useIsOwner } from '@/lib/queries'
 import { discardAllWaiting, useWaiting } from '@/lib/waiting'
@@ -24,6 +25,7 @@ import { discardAllWaiting, useWaiting } from '@/lib/waiting'
 /** Frame around every page: a pond with the content on it, and the footer. */
 export function Page({ isHome = false, children }: { isHome?: boolean; children: ReactNode }) {
   const isOwner = useIsOwner()
+  const heading = useHeading()
   return (
     <div className="flex min-h-svh flex-col">
       <Pond>
@@ -34,8 +36,10 @@ export function Page({ isHome = false, children }: { isHome?: boolean; children:
               <BackToProjects />
             </div>
             <h1
+              ref={heading}
+              tabIndex={-1}
               data-pond="calm"
-              className="text-vivid w-max max-w-full pb-[0.12em] text-[clamp(4.5rem,21vw,6rem)] leading-[0.72] sm:text-[clamp(6rem,15vw,14.5rem)]"
+              className="text-vivid w-max max-w-full pb-[0.12em] text-[clamp(min(4.5rem,23vw),21vw,6rem)] outline-none leading-[0.72] sm:text-[clamp(6rem,15vw,14.5rem)]"
             >
               bookshelf
             </h1>
@@ -144,11 +148,14 @@ function NavigationLink({ to, children }: { to: string; children: ReactNode }) {
 }
 
 /** The heading of every page but the shelf. */
-export function PageHeading({ children }: { children: ReactNode }) {
+export function PageHeading({ children }: { children: string }) {
+  const heading = useHeading(children)
   return (
     <h1
+      ref={heading}
+      tabIndex={-1}
       data-pond="calm"
-      className="on-water mt-6 w-max max-w-full pb-[0.12em] text-[clamp(3rem,15vw,4.5rem)] leading-[0.84] text-balance sm:text-[clamp(4.5rem,8.4vw,8rem)]"
+      className="on-water mt-6 w-max max-w-full pb-[0.12em] outline-none text-[clamp(min(3rem,24vw),15vw,4.5rem)] leading-[0.84] text-balance sm:text-[clamp(4.5rem,8.4vw,8rem)]"
     >
       {children}
     </h1>
@@ -171,6 +178,7 @@ function LogoutButton() {
   const entries = useEntries()
   const unsaved = waiting.length + entries.length
   const [isAsking, setIsAsking] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
   const queryClient = useQueryClient()
   const mutation = useMutation({
     mutationFn: async () => {
@@ -182,32 +190,35 @@ function LogoutButton() {
       }
     },
     // Drop everything loaded as the Owner, so nothing private stays on a shared device.
-    onSuccess: () => {
+    onSuccess: async () => {
       setIsAsking(false)
       if (waiting.length > 0) discardAllWaiting()
       discardEntries()
       announceLogout()
-      return queryClient.resetQueries()
+      await queryClient.resetQueries()
+      focusHeading()
     },
   })
 
   return (
     <div className="flex flex-wrap items-center gap-x-4">
-      {mutation.isError && (
+      {mutation.isError && !isAsking && (
         <p role="alert" className="problem">
           Logging out failed.
         </p>
       )}
       <button
+        ref={button}
         type="button"
-        disabled={mutation.isPending || isOffline}
-        onClick={() => (unsaved > 0 ? setIsAsking(true) : mutation.mutate())}
-        className="pixel-text min-h-11 disabled:opacity-60 decoration-3 underline-offset-4 hover:underline"
+        disabled={isOffline}
+        aria-disabled={mutation.isPending}
+        onClick={() => !mutation.isPending && (unsaved > 0 ? setIsAsking(true) : mutation.mutate())}
+        className="pixel-text min-h-11 disabled:opacity-60 aria-disabled:cursor-default aria-disabled:opacity-60 decoration-3 underline-offset-4 hover:underline"
       >
         Log out
       </button>
-      <AlertDialog open={isAsking} onOpenChange={setIsAsking}>
-        <AlertDialogContent>
+      <AlertDialog open={isAsking} onOpenChange={(next) => !mutation.isPending && setIsAsking(next)}>
+        <AlertDialogContent onCloseAutoFocus={() => button.current?.focus()}>
           <AlertDialogHeader>
             <AlertDialogTitle>Log out anyway?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -219,10 +230,15 @@ function LogoutButton() {
                 .join(' and ')}{' '}
               {unsaved === 1 ? 'has' : 'have'} not been saved yet. Logging out deletes {unsaved === 1 ? 'it' : 'them'} from this device.
             </AlertDialogDescription>
+            {mutation.isError && (
+              <p role="alert" className="problem">
+                Logging out failed.
+              </p>
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Stay logged in</AlertDialogCancel>
-            <Button disabled={mutation.isPending || isOffline} onClick={() => mutation.mutate()}>
+            <AlertDialogCancel aria-disabled={mutation.isPending}>Stay logged in</AlertDialogCancel>
+            <Button disabled={isOffline} busy={mutation.isPending} onClick={() => mutation.mutate()}>
               Log out
             </Button>
           </AlertDialogFooter>

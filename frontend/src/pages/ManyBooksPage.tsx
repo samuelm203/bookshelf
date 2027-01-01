@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { CatalogueSearch, Thumbnail } from '@/components/CatalogueSearch'
@@ -28,7 +28,16 @@ function ManyBooks() {
   const queryClient = useQueryClient()
   const [message, setMessage] = useState('')
   const list = useRef<HTMLFormElement>(null)
+  const outcome = useRef<HTMLDivElement>(null)
   const { save, saving, problem } = useSaveEntries(setMessage)
+  const isEmpty = entries.length === 0
+
+  // The list took the focus away with it.
+  useEffect(() => {
+    if (isEmpty && document.activeElement === document.body) outcome.current?.focus()
+  }, [isEmpty])
+
+  const focusSave = () => list.current?.querySelector<HTMLElement>('[type=submit]')?.focus()
 
   function choose(book: CatalogueBook) {
     const title = nameOf(book.details)
@@ -85,7 +94,10 @@ function ManyBooks() {
       return input instanceof HTMLInputElement && input.validity.badInput
     })
     for (const { key } of incomplete) changeEntry(key, { errors: { finishedOn: 'Enter a complete date, or leave it empty.' } })
-    if (incomplete.length === 0) save(entries)
+    if (incomplete.length > 0) return
+    // The fields are disabled while saving, so the focus must not stay in one.
+    focusSave()
+    save(entries)
   }
 
   return (
@@ -93,11 +105,11 @@ function ManyBooks() {
       <PageHeading>Add many books</PageHeading>
       <div className="max-w-3xl">
         <CatalogueSearch asksFirst={false} isRepeated onChoose={choose} onScan={collect} />
-        <div data-pond="calm" className="on-water mt-7 w-max max-w-full">
+        <div ref={outcome} tabIndex={-1} data-pond="calm" className="on-water mt-7 w-max max-w-full outline-none">
           <p role="status" className="wrap-anywhere">
-            {message || (entries.length === 0 && 'Scan or search for books, and they are collected here until you save them.')}
+            {message || (isEmpty && 'Scan or search for books, and they are collected here until you save them.')}
           </p>
-          {entries.length === 0 && message && (
+          {isEmpty && message && (
             <p className="mt-2">
               <Link to="/" className="inline-flex min-h-11 items-center underline decoration-2 underline-offset-4">
                 Look at the shelf
@@ -105,7 +117,7 @@ function ManyBooks() {
             </p>
           )}
         </div>
-        {entries.length > 0 && (
+        {!isEmpty && (
           <form ref={list} onSubmit={submit} noValidate data-pond="calm" className="surface-pale mt-7 p-5 sm:p-7">
             <h2 className="text-5xl">Your list</h2>
             <p className="mt-3">Books without a date or year become want to read.</p>
@@ -120,7 +132,7 @@ function ManyBooks() {
                   onRemove={() => {
                     removeEntry(entry.key)
                     setMessage(`“${nameOf(entry.details)}” is off your list.`)
-                    list.current?.querySelector<HTMLElement>('[type=submit]')?.focus()
+                    focusSave()
                   }}
                 />
               ))}
@@ -131,7 +143,7 @@ function ManyBooks() {
                   {problem}
                 </p>
               )}
-              <Button type="submit" disabled={saving !== null || entries.some(({ lookup }) => lookup === 'searching')}>
+              <Button type="submit" busy={saving !== null || entries.some(({ lookup }) => lookup === 'searching')}>
                 {saving ?? (entries.length === 1 ? 'Save 1 book' : `Save ${entries.length} books`)}
               </Button>
             </div>

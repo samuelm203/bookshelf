@@ -373,7 +373,7 @@ function DatesForm({ bookId, task, close }: { bookId: number; task: DatesTask; c
       {mutation.isError && Object.keys(errors).length === 0 && <ErrorMessage error={mutation.error} />}
       <AlertDialogFooter>
         <AlertDialogCancel>Cancel</AlertDialogCancel>
-        <Button type="submit" disabled={mutation.isPending}>
+        <Button type="submit" busy={mutation.isPending}>
           {submitLabels[task.kind]}
         </Button>
       </AlertDialogFooter>
@@ -431,7 +431,7 @@ function DeleteRead({ bookId, read, close }: { bookId: number; read: Read; close
       </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel>Keep read</AlertDialogCancel>
-        <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+        <Button busy={mutation.isPending} onClick={() => mutation.mutate()}>
           Delete read
         </Button>
       </AlertDialogFooter>

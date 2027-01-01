@@ -90,9 +90,9 @@ export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false, onSca
 
   return (
     <section aria-label="Search the catalogues" data-pond="calm" className="surface-soft mt-10 p-5 sm:p-7">
-      <form role="search" onSubmit={submit} className="grid gap-2">
+      <form role="search" onSubmit={submit} className="grid grid-cols-1 gap-2">
         <Label htmlFor="catalogue-search">Title, author or ISBN</Label>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Input
             ref={input}
             id="catalogue-search"
@@ -100,10 +100,11 @@ export function CatalogueSearch({ asksFirst, onChoose, isRepeated = false, onSca
             required
             autoFocus
             maxLength={200}
+            className="w-auto flex-[1_1_7rem]"
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
-          <Button type="submit" disabled={search.isFetching}>
+          <Button type="submit" busy={search.isFetching}>
             Search
           </Button>
         </div>

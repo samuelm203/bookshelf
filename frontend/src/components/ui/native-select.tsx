@@ -1,6 +1,5 @@
 import * as React from "react"
 import { cn } from "cn"
-import { ChevronDownIcon } from "lucide-react"
 
 function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {
   return (
@@ -16,7 +15,15 @@ function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {
           className="h-12 w-full min-w-0 appearance-none border-3 bg-transparent pr-10 pl-3 text-base aria-invalid:border-l-[12px]"
         {...props}
       />
-      <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-3 size-5 -translate-y-1/2 select-none" aria-hidden="true" data-slot="native-select-icon" />
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 7 4"
+        shapeRendering="crispEdges"
+        fill="currentColor"
+        className="pointer-events-none absolute top-1/2 right-3 w-4 -translate-y-1/2"
+      >
+        <path d="M0 0h1v1h1v1h1v1h1v-1h1v-1h1v-1h1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1z" />
+      </svg>
     </div>
   )
 }

@@ -167,7 +167,7 @@ function StopForm({ request, timer, minutes, close }: Stopping & { close: () => 
           <Button variant="outline" autoFocus onClick={() => setIsDiscarding(false)}>
             Back
           </Button>
-          <Button disabled={isPending} onClick={() => discarding.mutate()}>
+          <Button busy={isPending} onClick={() => discarding.mutate()}>
             Discard time
           </Button>
         </AlertDialogFooter>
@@ -251,11 +251,11 @@ function StopForm({ request, timer, minutes, close }: Stopping & { close: () => 
         </p>
       )}
       <AlertDialogFooter>
-        <Button type="button" variant="ghost" disabled={isPending} onClick={() => setIsDiscarding(true)}>
+        <Button type="button" variant="ghost" busy={isPending} onClick={() => setIsDiscarding(true)}>
           Discard
         </Button>
         <AlertDialogCancel>Keep running</AlertDialogCancel>
-        <Button type="submit" disabled={isPending}>
+        <Button type="submit" busy={isPending}>
           Save
         </Button>
       </AlertDialogFooter>

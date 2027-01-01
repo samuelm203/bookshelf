@@ -143,14 +143,14 @@ function GoalForm({ year, goal, close }: { year: number; goal?: Goal; close: () 
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={mutation.isPending}>
+        <Button type="submit" busy={mutation.isPending}>
           Save goal
         </Button>
-        <Button type="button" variant="outline" disabled={mutation.isPending} onClick={close}>
+        <Button type="button" variant="outline" busy={mutation.isPending} onClick={close}>
           Cancel
         </Button>
         {goal && (
-          <Button type="button" variant="ghost" disabled={mutation.isPending} onClick={() => mutation.mutate('remove')}>
+          <Button type="button" variant="ghost" busy={mutation.isPending} onClick={() => mutation.mutate('remove')}>
             Remove goal
           </Button>
         )}

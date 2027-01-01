@@ -92,11 +92,11 @@ export function TextForm({ kind, bookId, text, save, setOpenForms, close }: Text
           {saveErrorMessage(mutation.error, one, text !== null)}
         </p>
       )}
-      <div className="flex gap-2">
-        <Button type="submit" disabled={mutation.isPending}>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" busy={mutation.isPending}>
           {text ? 'Save changes' : `Save ${one}`}
         </Button>
-        <Button type="button" variant="outline" disabled={mutation.isPending} onClick={close}>
+        <Button type="button" variant="outline" busy={mutation.isPending} onClick={close}>
           Cancel
         </Button>
       </div>

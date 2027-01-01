@@ -72,50 +72,53 @@ function Figures({
         {years.length === 0 ? (
           <p className="mt-4">Nothing yet. Finish a book or log some reading.</p>
         ) : (
-          <table className="mt-5 w-full text-left">
-            <thead className="text-sm">
-              <tr>
-                <th scope="col" className="pr-4 font-normal">
-                  Year
-                </th>
-                <th scope="col" colSpan={2} className="font-normal">
-                  Books
-                </th>
-                <th scope="col" className="pl-4 text-right font-normal">
-                  Pages
-                </th>
-                {hasTimes && (
+          // Large text can make it wider than the page.
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full text-left">
+              <thead className="text-sm">
+                <tr>
+                  <th scope="col" className="pr-4 font-normal">
+                    Year
+                  </th>
+                  <th scope="col" colSpan={2} className="font-normal">
+                    Books
+                  </th>
                   <th scope="col" className="pl-4 text-right font-normal">
-                    Time
+                    Pages
                   </th>
-                )}
-              </tr>
-            </thead>
-            <tbody className="font-heading text-[1.7rem] leading-none tabular-nums">
-              {years.map(({ year, books, pages, minutes }) => (
-                <tr key={year}>
-                  <th scope="row" className="py-1.5 pr-4 font-semibold">
-                    {year}
-                  </th>
-                  <td className="w-full py-1.5">
-                    <div className="bg-vivid h-7" style={{ width: `${(books / Math.max(most, 1)) * 100}%` }} />
-                  </td>
-                  <td className="py-1.5 pl-3 font-semibold whitespace-nowrap">
-                    {books}
-                    {goalOf(year) && (
-                      <>
-                        <span className="sr-only"> of a goal of </span>
-                        <span aria-hidden>/</span>
-                        {goalOf(year)?.books}
-                      </>
-                    )}
-                  </td>
-                  <td className="py-1.5 pl-4 text-right font-semibold">{pages}</td>
-                  {hasTimes && <td className="py-1.5 pl-4 text-right font-semibold whitespace-nowrap">{formatHours(minutes)}</td>}
+                  {hasTimes && (
+                    <th scope="col" className="pl-4 text-right font-normal">
+                      Time
+                    </th>
+                  )}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="font-heading text-[1.7rem] leading-none tabular-nums">
+                {years.map(({ year, books, pages, minutes }) => (
+                  <tr key={year}>
+                    <th scope="row" className="py-1.5 pr-4 font-semibold">
+                      {year}
+                    </th>
+                    <td className="w-full py-1.5">
+                      <div className="bg-vivid h-7" style={{ width: `${(books / Math.max(most, 1)) * 100}%` }} />
+                    </td>
+                    <td className="py-1.5 pl-3 font-semibold whitespace-nowrap">
+                      {books}
+                      {goalOf(year) && (
+                        <>
+                          <span className="sr-only"> of a goal of </span>
+                          <span aria-hidden>/</span>
+                          {goalOf(year)?.books}
+                        </>
+                      )}
+                    </td>
+                    <td className="py-1.5 pl-4 text-right font-semibold">{pages}</td>
+                    {hasTimes && <td className="py-1.5 pl-4 text-right font-semibold whitespace-nowrap">{formatHours(minutes)}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         <p className="mt-5 text-sm">
           {goals.length > 0 && 'The number after the slash is the goal of that year. '}

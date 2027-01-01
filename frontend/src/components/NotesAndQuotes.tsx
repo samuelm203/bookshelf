@@ -194,9 +194,8 @@ export function PublicButton({ bookId, quote }: { bookId: number; quote: BookTex
         variant="outline"
         size="sm"
         aria-label={`${action}: quote from ${formatDate(quote.date)}`}
-        // Disabling it would take the focus away.
-        aria-disabled={mutation.isPending}
-        onClick={() => mutation.isPending || mutation.mutate()}
+        busy={mutation.isPending}
+        onClick={() => mutation.mutate()}
       >
         {action}
       </OnlineButton>
@@ -259,7 +258,7 @@ function DeleteButton({ kind, bookId, text, onRemoved }: Omit<ItemProps, 'isOwne
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep {one}</AlertDialogCancel>
-          <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+          <Button busy={mutation.isPending} onClick={() => mutation.mutate()}>
             Delete {one}
           </Button>
         </AlertDialogFooter>

@@ -57,7 +57,7 @@ export function RemoveCoverButton({ bookId }: { bookId: number }) {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep cover</AlertDialogCancel>
-          <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+          <Button busy={mutation.isPending} onClick={() => mutation.mutate()}>
             Remove cover
           </Button>
         </AlertDialogFooter>

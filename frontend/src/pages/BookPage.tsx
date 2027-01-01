@@ -24,6 +24,7 @@ import { OnlineButton } from '@/components/OnlineButton'
 import { ApiError, removeBook, type Book } from '@/lib/api'
 import { useIsOffline } from '@/lib/connection'
 import { formatYear } from '@/lib/format'
+import { useHeading } from '@/lib/heading'
 import { languageName } from '@/lib/languages'
 import { bookQuery, isNotFound, isUnauthorized, shelfQuery, timerQuery, useIsOwner, useTimer } from '@/lib/queries'
 
@@ -72,6 +73,7 @@ export function BookNotice({ error, retry }: { error: Error; retry: () => void }
 }
 
 function BookView({ book }: { book: Book }) {
+  const heading = useHeading(book.title)
   const isOwner = useIsOwner()
   const isOffline = useIsOffline()
   const { state } = useLocation()
@@ -86,12 +88,16 @@ function BookView({ book }: { book: Book }) {
 
   return (
     <article>
-      <div className="mt-8 grid items-end gap-x-[clamp(1.5rem,5vw,5rem)] gap-y-8 sm:grid-cols-[minmax(8rem,17.5rem)_1fr]">
+      <div className="mt-8 grid grid-cols-1 items-end gap-x-[clamp(1.5rem,5vw,5rem)] gap-y-8 sm:grid-cols-[minmax(8rem,17.5rem)_1fr]">
         <div data-pond="name" className="w-40 sm:w-full">
           <Cover key={book.id} {...book} />
         </div>
         <div data-pond="calm" className="on-water min-w-0">
-          <h1 className="text-[clamp(3rem,15vw,4.5rem)] leading-[0.84] text-balance wrap-anywhere sm:text-[clamp(3.5rem,8.4vw,8rem)]">
+          <h1
+            ref={heading}
+            tabIndex={-1}
+            className="text-[clamp(3rem,15vw,4.5rem)] leading-[0.84] text-balance wrap-anywhere outline-none sm:text-[clamp(3.5rem,8.4vw,8rem)]"
+          >
             {book.title}
           </h1>
           {book.authors.length > 0 && <p className="mt-5 text-lg wrap-anywhere">{book.authors.join(', ')}</p>}
@@ -195,7 +201,7 @@ function RemoveButton({ book }: { book: Book }) {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep book</AlertDialogCancel>
-          <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+          <Button busy={mutation.isPending} onClick={() => mutation.mutate()}>
             Remove book
           </Button>
         </AlertDialogFooter>

@@ -113,11 +113,11 @@ export function SessionForm({ bookId, read, session, unit, save, close }: Sessio
           {saveError(mutation.error)}
         </p>
       )}
-      <div className="flex gap-2">
-        <Button type="submit" disabled={mutation.isPending}>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" busy={mutation.isPending}>
           {session ? 'Save changes' : 'Save session'}
         </Button>
-        <Button type="button" variant="outline" disabled={mutation.isPending} onClick={close}>
+        <Button type="button" variant="outline" busy={mutation.isPending} onClick={close}>
           Cancel
         </Button>
       </div>
