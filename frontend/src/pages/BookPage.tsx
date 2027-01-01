@@ -49,6 +49,7 @@ export function BookNotice({ error, retry }: { error: Error; retry: () => void }
   if (isNotFound(error)) {
     return (
       <Notice title="This book is not on the shelf">
+        <p>Maybe it was born to die.</p>
         <Button variant="outline" asChild>
           <Link to="/">Back to the shelf</Link>
         </Button>
