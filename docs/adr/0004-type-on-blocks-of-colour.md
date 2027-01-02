@@ -14,8 +14,6 @@ replaced its pond with big type on blocks of colour, so the maintainer wanted Bo
 - **The Yearly Goal is a block that fills itself.**
 - **The blocks of a new page glide in**, as on samuelming.ch, but not for who prefers less motion. View transitions of the
   browser were not used, for the reasons in ADR-0003 of that site.
-- **The first sentence says whose shelf it is.** The name leads to the start of samuelming.ch, also for who did not come from
-  there. BACK still leads to the projects.
 - **Nothing jumps while the shelf loads.** An empty block keeps its room, and what is being read now comes together with the
   books. The font loads early, because lines that break anew would move everything below them.
 - **The first visit gets a random scheme**, which then stays until another one is chosen.

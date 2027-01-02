@@ -4,7 +4,6 @@ import { cn } from 'cn'
 import { Link, NavLink } from 'react-router'
 import { BackToProjects } from '@/components/BackToProjects'
 import { NameWord } from '@/components/NameWord'
-import { OwnerName } from '@/components/OwnerName'
 import { SchemePicker } from '@/components/SchemePicker'
 import {
   AlertDialog,
@@ -54,9 +53,7 @@ function Home({ aside, children }: { aside: ReactNode; children: ReactNode }) {
           <div className="grid grid-cols-1 md:auto-cols-fr md:grid-flow-col md:grid-cols-none">
             <div data-block className="surface-soft block-space flex flex-col justify-between gap-6">
               <div className="grid gap-1">
-                <p className="lead-text text-balance">
-                  The books on <OwnerName />'s shelf, in alphabetical order.
-                </p>
+                <p className="lead-text text-balance">The books on my shelf, in alphabetical order.</p>
                 <OfflineNote />
               </div>
               {isOwner && <Navigation />}
